@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import SelectProfile from "@/components/Player/SelectProfile";
 import { toast } from "react-toastify";
@@ -69,6 +69,25 @@ const CreatePlayerForm = (props: {
     });
   };
 
+  // Stays true from submit until the page changes: the mutations finish before
+  // `router.push` does, so `isPending` alone re-enables the button mid-redirect
+  // and a second tap creates a duplicate player. Only errors reset it.
+  const [submitting, setSubmitting] = useState(false);
+  // Synchronous guard for taps/Enter presses that land before the re-render.
+  const submittingRef = useRef(false);
+  // The player this form already created, so a failed link join retries only
+  // the join instead of creating another player with the same name.
+  const createdPlayerRef = useRef<{
+    playerId: string;
+    username: string;
+    profile: string;
+  } | null>(null);
+
+  const stopSubmitting = () => {
+    submittingRef.current = false;
+    setSubmitting(false);
+  };
+
   // Link/QR flow: after the player exists, join the room the link points at
   // and go straight to the game — no room-code entry step.
   const autoJoin = (gameCode: string) => {
@@ -82,8 +101,10 @@ const CreatePlayerForm = (props: {
           router.push(`/player/play/${joinRes.playerId}`);
         },
         onError: (err) => {
+          stopSubmitting();
           if (isAxiosError(err) && err.response?.status === 401) {
             clearPlayerLocalSession();
+            createdPlayerRef.current = null;
             toast.error("Your session expired. Please try again.");
             return;
           }
@@ -97,9 +118,27 @@ const CreatePlayerForm = (props: {
     );
   };
 
-  const pending = mutation.isPending || joinMutation.isPending;
+  const pending = submitting || mutation.isPending || joinMutation.isPending;
 
-  const onSubmit = handleSubmit((data) => {
+  const submit = (data: FormValues) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+
+    const created = createdPlayerRef.current;
+    if (
+      props.joinGameCode &&
+      created &&
+      created.username === data.username &&
+      created.profile === data.profile &&
+      typeof window !== "undefined" &&
+      window.localStorage.getItem("playerId") === created.playerId &&
+      window.localStorage.getItem("playerToken")
+    ) {
+      autoJoin(props.joinGameCode);
+      return;
+    }
+
     mutation.mutate(
       {
         username: data.username,
@@ -109,7 +148,13 @@ const CreatePlayerForm = (props: {
         onSuccess: (res) => {
           if (typeof window !== "undefined") {
             window.localStorage.setItem("playerToken", res.accessToken);
+            window.localStorage.setItem("playerId", res.playerId);
           }
+          createdPlayerRef.current = {
+            playerId: res.playerId,
+            username: data.username,
+            profile: data.profile,
+          };
           if (props.joinGameCode) {
             autoJoin(props.joinGameCode);
             return;
@@ -117,16 +162,17 @@ const CreatePlayerForm = (props: {
           router.push(`/player/joinRoom/${res.playerId}`);
         },
         onError: (err) => {
+          stopSubmitting();
           toast.error(getApiErrorMessage(err));
         },
       },
     );
-  });
+  };
 
   return (
     <form
       className="flex flex-col gap-5 md:gap-6 animate-fade-up"
-      onSubmit={onSubmit}
+      onSubmit={(e) => void handleSubmit(submit)(e)}
     >
       <div className="flex items-center justify-between">
         <BackSquare href="/" />
