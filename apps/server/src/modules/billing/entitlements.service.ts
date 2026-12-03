@@ -47,6 +47,7 @@ export type Entitlements = {
     status: Subscription["status"];
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
+    grantsPro: boolean;
     currency: string;
     recurringAmount: number;
   } | null;
@@ -199,6 +200,8 @@ export class EntitlementsService {
             currentPeriodEnd:
               subscription.currentPeriodEnd?.toISOString() ?? null,
             cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+            // Decided here so the client never compares dates itself.
+            grantsPro: isProSubscription(subscription, now),
             currency: subscription.currency,
             recurringAmount: subscription.recurringAmount,
           }

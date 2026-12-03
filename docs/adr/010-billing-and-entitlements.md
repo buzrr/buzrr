@@ -65,8 +65,10 @@ Constraints already in the architecture:
 4. **Entitlements are derived per request.** `EntitlementsService.resolvePlan`
    reads `subscriptions`, like `RolesGuard` reads roles. Pro means either:
    - `status = active`, or
-   - `status = cancelled`, with `cancel_at_period_end` set and the paid period
-     not yet over.
+   - `status = cancelled`, with the paid period (`currentPeriodEnd`) not yet
+     over — whether it was cancelled at period end or immediately ("Cancel
+     now"), the customer keeps the period they already paid for (amended
+     2026-12; previously only cancel-at-period-end kept Pro).
 
    An `active` subscription stops counting once its billing date
    (`currentPeriodEnd`) is more than 48h past without Dodo moving it, so a
@@ -74,10 +76,6 @@ Constraints already in the architecture:
    `BillingReconcileService` re-syncs such rows from Dodo every 12h (one
    instance per pass, via a Redis `SET NX` lock), restoring Pro when the
    renewal did go through. This is billing's only background timer.
-
-   A `cancelled` subscription keeps Pro until `currentPeriodEnd`, whether it
-   was cancelled at period end or immediately ("Cancel now") — the customer
-   keeps the period they already paid for (amended 2026-12).
 
    Everything else is Free: `on_hold`, `past_due`, `paused`, `failed`,
    `expired`, `pending`. Plans never appear in a JWT.

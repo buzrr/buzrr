@@ -38,10 +38,14 @@ function formatAmount(minorUnits: number, currency: string): string {
 function SubscriptionStatus({ data }: { data: Entitlements }) {
   const sub = data.subscription;
   // Pro that no subscription grants: a superadmin, whose latest subscription
-  // (if any) may be long expired.
+  // (if any) may be long expired. A cancelled subscription grants Pro only
+  // while its paid period lasts — the server decides that.
   if (
     data.plan === "pro" &&
-    !(sub && (sub.status === "active" || sub.status === "cancelled"))
+    !(
+      sub &&
+      (sub.status === "active" || (sub.status === "cancelled" && sub.grantsPro))
+    )
   ) {
     return (
       <p className="text-sm text-off-dark dark:text-off-white">
