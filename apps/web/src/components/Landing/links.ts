@@ -5,6 +5,7 @@ export const SELF_HOSTING_LINK = `${GITHUB_LINK}#-quick-start`;
 export const ISSUES_LINK = `${GITHUB_LINK}/issues`;
 export const COMMITS_LINK = `${GITHUB_LINK}/commits/main`;
 export const INSTAGRAM_LINK = "https://www.instagram.com/buzrr.in/";
+export const LINKEDIN_LINK = "https://www.linkedin.com/company/buzrr/";
 export const YOUTUBE_LINK = "https://www.youtube.com/@BuzznoldBuzzenegger";
 export const AUTHOR_LINK = "https://github.com/alanansari";
 export const CONTACT_EMAIL = "ansarialan31@gmail.com";
