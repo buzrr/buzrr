@@ -16,7 +16,9 @@ const format = (n: number) => `${n.toLocaleString("en-US")}+`;
  */
 export default function CountUp({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(value);
+  // Animation progress 0–1; null when idle, so the current `value` is shown
+  // as is and a changed value applies even when the animation is skipped.
+  const [progress, setProgress] = useState<number | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -25,7 +27,7 @@ export default function CountUp({ value }: { value: number }) {
     const rect = el.getBoundingClientRect();
     if (rect.top < window.innerHeight && rect.bottom > 0) return;
 
-    setShown(0);
+    setProgress(0);
     let frame = 0;
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -35,7 +37,7 @@ export default function CountUp({ value }: { value: number }) {
         const tick = (now: number) => {
           const t = Math.min((now - start) / DURATION_MS, 1);
           const eased = 1 - (1 - t) ** 3;
-          setShown(Math.round(value * eased));
+          setProgress(t < 1 ? eased : null);
           if (t < 1) frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
@@ -46,13 +48,14 @@ export default function CountUp({ value }: { value: number }) {
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
+      setProgress(null);
     };
   }, [value]);
 
   return (
     <>
       <span ref={ref} aria-hidden className="tabular-nums">
-        {format(shown)}
+        {format(progress === null ? value : Math.round(value * progress))}
       </span>
       <span className="sr-only">{format(value)}</span>
     </>

@@ -119,7 +119,9 @@ export default async function Home() {
     },
     {
       value: roundDownStat(platformStats.questionsAnswered),
-      label: "Questions answered",
+      // Questions × players over finished games — not answers given, since
+      // unanswered questions are included.
+      label: "Questions played",
     },
     { value: roundDownStat(githubStats.stars), label: "GitHub stars" },
   ].filter(

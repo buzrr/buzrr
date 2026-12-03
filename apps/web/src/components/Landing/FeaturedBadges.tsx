@@ -179,11 +179,11 @@ const BADGES: ListingBadge[] = [
       target: "_blank",
       rel: "noopener",
       className:
-        "flex items-center gap-3 rounded-xl border-2 border-[#e5e7eb] bg-white px-3 py-1.5 font-[sans-serif] no-underline shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]",
+        "flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-3 py-1.5 font-[sans-serif] no-underline shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]",
     },
     content: (
       <>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#e5e7eb] bg-[#f3f4f6]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
           <img
             src="/apple-icon.png"
             alt=""
@@ -194,13 +194,13 @@ const BADGES: ListingBadge[] = [
           />
         </span>
         <span className="flex min-w-0 flex-col gap-px">
-          <span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-bold tracking-[0.8px] text-[#f59e0b]">
+          <span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-bold tracking-[0.8px] text-amber-500">
             <svg
               width="12"
               height="12"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#f59e0b"
+              stroke="currentColor"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -210,7 +210,7 @@ const BADGES: ListingBadge[] = [
             </svg>
             FEATURED ON
           </span>
-          <span className="flex items-center gap-[5px] text-[11px] font-medium text-[#6b7280]">
+          <span className="flex items-center gap-[5px] text-[11px] font-medium text-gray-500">
             <img
               src="https://justhunt.co/logo.png"
               alt=""
