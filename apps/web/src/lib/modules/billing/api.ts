@@ -40,6 +40,8 @@ export type Entitlements = {
     status: SubscriptionStatus;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
+    /** Whether this subscription itself grants Pro right now (server clock). */
+    grantsPro: boolean;
     currency: string;
     recurringAmount: number;
   } | null;

@@ -153,8 +153,8 @@ limits and billing routes return 503.
   - `resolvePlan` reads `subscriptions` (and the user's role) on every
     call, never the JWT. A `superadmin` is always Pro. Otherwise Pro
     means `active` with `currentPeriodEnd` no more than `RENEWAL_GRACE_MS`
-    (48h, `plans.ts`) in the past, or `cancelled` with `cancelAtPeriodEnd`
-    inside the paid period.
+    (48h, `plans.ts`) in the past, or `cancelled` (at period end or
+    immediately) while `currentPeriodEnd` is still in the future.
   - `assertQuizCapacity(tx, userId)` locks the user row
     (`SELECT … FOR UPDATE`), then counts. Call it inside the transaction that
     creates the quiz.

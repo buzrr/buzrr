@@ -38,10 +38,14 @@ function formatAmount(minorUnits: number, currency: string): string {
 function SubscriptionStatus({ data }: { data: Entitlements }) {
   const sub = data.subscription;
   // Pro that no subscription grants: a superadmin, whose latest subscription
-  // (if any) may be long expired.
+  // (if any) may be long expired. A cancelled subscription grants Pro only
+  // while its paid period lasts — the server decides that.
   if (
     data.plan === "pro" &&
-    !(sub && (sub.status === "active" || sub.cancelAtPeriodEnd))
+    !(
+      sub &&
+      (sub.status === "active" || (sub.status === "cancelled" && sub.grantsPro))
+    )
   ) {
     return (
       <p className="text-sm text-off-dark dark:text-off-white">
@@ -70,7 +74,12 @@ function SubscriptionStatus({ data }: { data: Entitlements }) {
       </div>
     );
   }
-  if (data.plan === "pro" && sub.cancelAtPeriodEnd) {
+  // Cancelled at period end or immediately — either way the paid period runs
+  // out before Pro does.
+  if (
+    data.plan === "pro" &&
+    (sub.cancelAtPeriodEnd || sub.status === "cancelled")
+  ) {
     return (
       <p className="text-sm text-dark dark:text-white">
         Cancelled — you keep Pro until <strong>{periodEnd}</strong>, then move
@@ -143,6 +152,22 @@ export default function BillingClient() {
   const { data, isPending, isError, error } = useEntitlementsQuery();
   const portal = usePortalMutation();
 
+  const status = data?.subscription?.status;
+  // Fixed in Dodo's portal (payment method, resume), not by buying again —
+  // checkout refuses these with ALREADY_SUBSCRIBED.
+  const recoverable =
+    status === "on_hold" || status === "past_due" || status === "paused";
+  // Something the portal can still change: renewing, or cancel scheduled.
+  const live =
+    status === "pending" ||
+    (status === "active" && data?.plan === "pro") ||
+    (data?.plan === "pro" && !!data.subscription?.cancelAtPeriodEnd);
+  // Over for good: Dodo can't revive it, only a new checkout can. The portal
+  // is still useful for past invoices.
+  const ended =
+    !live &&
+    (status === "cancelled" || status === "expired" || status === "failed");
+
   function openPortal() {
     portal.mutate(undefined, {
       onSuccess: ({ url }) => window.location.assign(url),
@@ -195,23 +220,17 @@ export default function BillingClient() {
               )}
               {data.billingEnabled && (
                 <div className="flex flex-col sm:flex-row gap-3">
-                  {data.plan === "free" &&
-                    !(
-                      data.subscription &&
-                      ["on_hold", "past_due", "paused"].includes(
-                        data.subscription.status,
-                      )
-                    ) && (
-                      <Link
-                        href="/billing/checkout"
-                        className="inline-flex items-center justify-center rounded-xl px-5 py-3 font-bold bg-lprimary dark:bg-dprimary text-white dark:text-dark hover:opacity-90"
-                      >
-                        Upgrade to Pro
-                      </Link>
-                    )}
+                  {data.plan === "free" && !recoverable && (
+                    <Link
+                      href="/billing/checkout"
+                      className="inline-flex items-center justify-center rounded-xl px-5 py-3 font-bold bg-lprimary dark:bg-dprimary text-white dark:text-dark hover:opacity-90"
+                    >
+                      {ended ? "Resubscribe to Pro" : "Upgrade to Pro"}
+                    </Link>
+                  )}
                   {data.subscription && (
                     <Button
-                      variant={data.plan === "pro" ? "primary" : "outline"}
+                      variant={recoverable || live ? "primary" : "outline"}
                       onClick={openPortal}
                       isLoading={portal.isPending}
                       loadingText="Opening portal…"
@@ -219,7 +238,9 @@ export default function BillingClient() {
                       {data.subscription.status === "on_hold" ||
                       data.subscription.status === "past_due"
                         ? "Update payment method"
-                        : "Manage subscription"}
+                        : live || recoverable
+                          ? "Manage subscription"
+                          : "Billing history"}
                     </Button>
                   )}
                   {data.plan === "free" && (
