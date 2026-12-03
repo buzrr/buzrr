@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { LuGithub, LuHeart, LuInstagram, LuYoutube } from "react-icons/lu";
+import {
+  LuGithub,
+  LuHeart,
+  LuInstagram,
+  LuLinkedin,
+  LuYoutube,
+} from "react-icons/lu";
 import ClientImage from "@/components/ClientImage";
 import FeaturedBadges from "./FeaturedBadges";
 import { LEGAL_PAGES } from "@/data/legal";
@@ -17,6 +23,7 @@ import {
   GITHUB_LINK,
   INSTAGRAM_LINK,
   LICENSE_LINK,
+  LINKEDIN_LINK,
   YOUTUBE_LINK,
 } from "./links";
 
@@ -60,6 +67,7 @@ const columns = [
       { name: "GitHub", href: GITHUB_LINK, external: true },
       { name: "Instagram", href: INSTAGRAM_LINK, external: true },
       { name: "YouTube", href: YOUTUBE_LINK, external: true },
+      { name: "LinkedIn", href: LINKEDIN_LINK, external: true },
     ],
   },
   {
@@ -173,6 +181,15 @@ const LandingFooter = () => {
               className="hover:text-lprimary dark:hover:text-dprimary transition-colors"
             >
               <LuYoutube size={18} />
+            </a>
+            <a
+              href={LINKEDIN_LINK}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="LinkedIn"
+              className="hover:text-lprimary dark:hover:text-dprimary transition-colors"
+            >
+              <LuLinkedin size={18} />
             </a>
           </div>
           <p className="text-sm text-dark/70 dark:text-gray">

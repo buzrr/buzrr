@@ -19,6 +19,12 @@ import HeroVisual from "@/components/Landing/HeroVisual";
 import LandingVideo from "@/components/Landing/LandingVideo";
 import { GITHUB_LINK } from "@/components/Landing/links";
 import { getGithubStats } from "@/lib/github-stats";
+import CountUp from "@/components/Landing/CountUp";
+import {
+  formatRoundedStat,
+  getPlatformStats,
+  roundDownStat,
+} from "@/lib/platform-stats";
 import { JsonLd } from "@/components/Marketing/primitives";
 import {
   OPEN_SOURCE_CARD,
@@ -37,13 +43,8 @@ export const metadata = buildPageMetadata({
   path: "/",
 });
 
-const heroFacts = [
-  "Contributors Welcome",
-  "AGPL-3.0 License",
-  "TypeScript",
-  "Next.js",
-  "NestJS",
-];
+// ISR: the stats below are regenerated at most hourly. Must be a literal.
+export const revalidate = 3600;
 
 const features = [
   {
@@ -89,9 +90,6 @@ const moreLinks = [
   SELF_HOST_CARD,
 ];
 
-const formatStat = (n: number | null) =>
-  n === null ? "—" : n.toLocaleString("en-US");
-
 const sectionClass =
   "py-16 sm:py-24 border-t border-card-light dark:border-card-dark";
 const headingClass =
@@ -102,14 +100,39 @@ const primaryButtonClass = `${buttonClass} bg-accent hover:bg-accent-deep text-w
 const secondaryButtonClass = `${buttonClass} border border-dark/15 dark:border-white/20 text-dark dark:text-white hover:bg-dark/5 dark:hover:bg-white/10`;
 
 export default async function Home() {
-  const stats = await getGithubStats();
+  const [githubStats, platformStats] = await Promise.all([
+    getGithubStats(),
+    getPlatformStats(),
+  ]);
+  const quizzesPlayed = formatRoundedStat(platformStats.quizzesPlayed);
+  const playersJoined = formatRoundedStat(platformStats.playersJoined);
 
+  // A stat whose query failed (or is zero) is left out rather than shown as 0.
   const statTiles = [
-    { value: formatStat(stats.contributors), label: "Contributors" },
-    { value: formatStat(stats.commits), label: "Commits" },
-    { value: formatStat(stats.mergedPRs), label: "PRs Merged" },
-    { value: formatStat(stats.stars), label: "GitHub Stars" },
-  ];
+    {
+      value: roundDownStat(platformStats.quizzesPlayed),
+      label: "Quizzes played",
+    },
+    {
+      value: roundDownStat(platformStats.playersJoined),
+      label: "Players joined",
+    },
+    {
+      value: roundDownStat(platformStats.questionsAnswered),
+      // Questions × players over finished games — not answers given, since
+      // unanswered questions are included.
+      label: "Questions played",
+    },
+    { value: roundDownStat(githubStats.stars), label: "GitHub stars" },
+  ].filter(
+    (stat): stat is { value: number; label: string } => stat.value !== null,
+  );
+
+  const heroProof = [
+    quizzesPlayed && `${quizzesPlayed} quizzes played`,
+    playersJoined && `${playersJoined} players`,
+    "Free & open source",
+  ].filter(Boolean);
 
   return (
     <div className="min-h-dvh bg-light-bg dark:bg-dark-bg">
@@ -181,11 +204,9 @@ export default async function Home() {
             <HeroVisual />
           </div>
 
-          <ul className="mt-12 flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-dark/60 dark:text-muted-dark">
-            {heroFacts.map((fact) => (
-              <li key={fact}>{fact}</li>
-            ))}
-          </ul>
+          <p className="mt-12 text-xs text-dark/60 dark:text-muted-dark">
+            {heroProof.join(" · ")}
+          </p>
         </section>
 
         {/* Features */}
@@ -265,22 +286,27 @@ export default async function Home() {
           </ul>
         </section>
 
-        {/* Built in Public */}
-        <section className={sectionClass}>
-          <h2 className={headingClass}>Built in Public</h2>
-          <dl className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {statTiles.map((stat) => (
-              <div key={stat.label} className="flex flex-col-reverse gap-1">
-                <dt className="text-sm text-dark/60 dark:text-gray">
-                  {stat.label}
-                </dt>
-                <dd className="text-4xl sm:text-5xl font-semibold tracking-tight text-dark dark:text-white">
-                  {stat.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {/* Buzrr in numbers */}
+        {statTiles.length > 0 && (
+          <section className={sectionClass}>
+            <h2 className={headingClass}>Buzrr in numbers</h2>
+            <p className="mt-2 text-xs text-dark/60 dark:text-muted-dark">
+              Updated hourly
+            </p>
+            <dl className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-8">
+              {statTiles.map((stat) => (
+                <div key={stat.label} className="flex flex-col-reverse gap-1">
+                  <dt className="text-sm text-dark/60 dark:text-gray">
+                    {stat.label}
+                  </dt>
+                  <dd className="text-4xl sm:text-5xl font-semibold tracking-tight text-dark dark:text-white">
+                    <CountUp value={stat.value} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
 
         {/* GitHub + support CTAs */}
         <section className={`${sectionClass} grid md:grid-cols-2 gap-12`}>

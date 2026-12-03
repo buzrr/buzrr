@@ -9,24 +9,6 @@ interface ListingBadge {
 
 const BADGES: ListingBadge[] = [
   {
-    name: "Product Hunt",
-    link: {
-      href: "https://www.producthunt.com/products/buzrr?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-buzrr",
-      target: "_blank",
-      rel: "noopener noreferrer",
-      className: "block",
-    },
-    content: (
-      <img
-        src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1283224&theme=light&t=1792221342802"
-        alt="Buzrr - Build quizzes. Battle friends. | Product Hunt"
-        width="220"
-        height="48"
-        loading="lazy"
-      />
-    ),
-  },
-  {
     name: "ScrollLaunch",
     link: {
       href: "https://www.scrolllaunch.com/products/buzrr?ref=badge",
@@ -99,6 +81,24 @@ const BADGES: ListingBadge[] = [
     ),
   },
   {
+    name: "Product Hunt",
+    link: {
+      href: "https://www.producthunt.com/products/buzrr?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-buzrr",
+      target: "_blank",
+      rel: "noopener noreferrer",
+      className: "block",
+    },
+    content: (
+      <img
+        src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1283224&theme=light&t=1792221342802"
+        alt="Buzrr - Build quizzes. Battle friends. | Product Hunt"
+        width="220"
+        height="48"
+        loading="lazy"
+      />
+    ),
+  },
+  {
     name: "Uneed",
     link: {
       href: "https://www.uneed.best/tool/buzrr",
@@ -141,6 +141,88 @@ const BADGES: ListingBadge[] = [
         height="48"
         loading="lazy"
       />
+    ),
+  },
+  {
+    name: "What's New Today",
+    link: {
+      href: "https://whatisnew.today/p/buzrr?ref=badge",
+      target: "_blank",
+      rel: "noopener",
+      className: "block",
+    },
+    content: (
+      <>
+        <img
+          src="https://whatisnew.today/badge/buzrr.svg?theme=light"
+          alt="Buzrr on What's New Today"
+          width="172"
+          height="40"
+          loading="lazy"
+          className="dark:hidden"
+        />
+        <img
+          src="https://whatisnew.today/badge/buzrr.svg?theme=dark"
+          alt="Buzrr on What's New Today"
+          width="172"
+          height="40"
+          loading="lazy"
+          className="hidden dark:block"
+        />
+      </>
+    ),
+  },
+  {
+    name: "JustHunt",
+    link: {
+      href: "https://justhunt.co/startups/buzrr-open-source-live-quiz-platform",
+      target: "_blank",
+      rel: "noopener",
+      className:
+        "flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-3 py-1.5 font-[sans-serif] no-underline shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]",
+    },
+    content: (
+      <>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
+          <img
+            src="/apple-icon.png"
+            alt=""
+            width="32"
+            height="32"
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        </span>
+        <span className="flex min-w-0 flex-col gap-px">
+          <span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-bold tracking-[0.8px] text-amber-500">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
+            </svg>
+            FEATURED ON
+          </span>
+          <span className="flex items-center gap-[5px] text-[11px] font-medium text-gray-500">
+            <img
+              src="https://justhunt.co/logo.png"
+              alt=""
+              width="16"
+              height="16"
+              loading="lazy"
+              className="rounded"
+            />
+            JustHunt
+          </span>
+        </span>
+      </>
     ),
   },
 ];

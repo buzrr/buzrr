@@ -82,6 +82,13 @@ export default async function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script
+          src="https://analytics.ahrefs.com/analytics.js"
+          data-key="NLe68tlmp/1n7MCPr8UtKA"
+          async
+        />
+      </head>
       <body
         className={clsx(
           sans.className,
