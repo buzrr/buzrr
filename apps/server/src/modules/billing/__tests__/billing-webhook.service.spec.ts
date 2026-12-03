@@ -191,15 +191,21 @@ describe("BillingWebhookService (Postgres, Dodo API mocked)", () => {
     dodoHas(sub);
     await deliver("subscription.active", sub);
 
-    // The subscription was cancelled at Dodo; a stale `renewed` arrives late.
+    // The subscription was cancelled at Dodo and its paid period has run out;
+    // a stale `renewed` (still carrying a future billing date) arrives late.
     const cancelled = {
       ...sub,
       status: "cancelled" as const,
       cancelled_at: new Date().toISOString(),
+      next_billing_date: new Date(Date.now() - DAY).toISOString(),
     };
     dodoHas(cancelled);
     await deliver("subscription.renewed", sub);
 
+    const row = await prisma.subscription.findUniqueOrThrow({
+      where: { dodoSubscriptionId: sub.subscription_id },
+    });
+    expect(row.status).toBe("cancelled");
     expect(await entitlements.resolvePlan(userId)).toBe("free");
   });
 

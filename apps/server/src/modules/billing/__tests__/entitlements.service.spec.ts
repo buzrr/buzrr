@@ -63,17 +63,17 @@ describe("isProSubscription", () => {
     );
   });
 
-  it("revokes Pro immediately on an immediate cancellation", () => {
-    expect(
-      isProSubscription(
-        {
-          status: "cancelled",
-          currentPeriodEnd: future,
-          cancelAtPeriodEnd: false,
-        },
-        now,
-      ),
-    ).toBe(false);
+  it("keeps Pro for an immediate cancellation until the paid period ends", () => {
+    const sub = { status: "cancelled" as const, cancelAtPeriodEnd: false };
+    expect(isProSubscription({ ...sub, currentPeriodEnd: future }, now)).toBe(
+      true,
+    );
+    expect(isProSubscription({ ...sub, currentPeriodEnd: past }, now)).toBe(
+      false,
+    );
+    expect(isProSubscription({ ...sub, currentPeriodEnd: null }, now)).toBe(
+      false,
+    );
   });
 
   it.each<SubscriptionStatus>([

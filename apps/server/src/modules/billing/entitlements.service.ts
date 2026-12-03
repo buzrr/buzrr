@@ -54,10 +54,11 @@ export type Entitlements = {
 
 /**
  * A subscription grants Pro while Dodo says it is `active` (and its billing
- * date is at most `RENEWAL_GRACE_MS` behind), or while a cancel-at-period-end
- * subscription is still inside the period it paid for.
- * `on_hold` (failed renewal), `failed`, `expired`, `pending` and an immediate
- * cancellation all resolve to Free.
+ * date is at most `RENEWAL_GRACE_MS` behind), or while a `cancelled`
+ * subscription is still inside the period it paid for — whether it was
+ * cancelled at period end or immediately ("Cancel now"), the customer keeps
+ * what they already paid for.
+ * `on_hold` (failed renewal), `failed`, `expired` and `pending` resolve to Free.
  */
 export function isProSubscription(
   sub: Pick<Subscription, "status" | "currentPeriodEnd" | "cancelAtPeriodEnd">,
@@ -73,7 +74,6 @@ export function isProSubscription(
   }
   return (
     sub.status === "cancelled" &&
-    sub.cancelAtPeriodEnd &&
     sub.currentPeriodEnd !== null &&
     sub.currentPeriodEnd > now
   );
