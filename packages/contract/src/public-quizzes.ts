@@ -170,6 +170,8 @@ export const quizReviewQuestionSchema = z.object({
   /** New/edited since the quiz's last listing decision. */
   changed: z.enum(["new", "edited"]).nullable(),
   moderationStatus: z.string(),
+  /** A true / false question's key (`config.answer`); null for other types. */
+  answer: z.boolean().nullable(),
   options: z.array(
     z.object({ id: z.string(), title: z.string(), isCorrect: z.boolean() }),
   ),
@@ -178,6 +180,8 @@ export const quizReviewQuestionSchema = z.object({
 export const quizReviewQuestionsPageSchema = z.object({
   items: z.array(quizReviewQuestionSchema),
   nextCursor: z.string().nullable(),
+  /** The quiz's `contentVersion` when this page was read. */
+  contentVersion: z.number().int(),
 });
 
 /** `PATCH /api/moderation/quizzes/:id/approve`. */

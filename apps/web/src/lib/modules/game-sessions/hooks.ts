@@ -4,12 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/modules/query-keys";
 import { gameSessionsApi } from "./api";
 
-export function useCreateGameSessionMutation() {
-  return useMutation({
-    mutationFn: gameSessionsApi.create,
-  });
-}
-
 export function useJoinRoomMutation() {
   const queryClient = useQueryClient();
   return useMutation({

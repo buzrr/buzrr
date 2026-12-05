@@ -50,10 +50,14 @@ export class DebouncedCommit<T> {
     }, this.opts.delayMs);
   }
 
-  /** Adopt a fresh server value, unless the user has a change pending. */
+  /**
+   * Adopt a fresh server value. While a change is pending only the baseline
+   * moves (so the flush compares against what the server now holds); the
+   * shown value waits until nothing is pending.
+   */
   sync(serverValue: T): void {
-    if (!this.idle) return;
     this.confirmed = serverValue;
+    if (!this.idle) return;
     if (this.desired !== serverValue) {
       this.desired = serverValue;
       this.opts.onChange(serverValue);

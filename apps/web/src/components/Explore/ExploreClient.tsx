@@ -21,6 +21,8 @@ import PublicQuizCard from "./PublicQuizCard";
 import type { ExploreBase } from "./paths";
 
 const SEARCH_DEBOUNCE_MS = 300;
+/** Cards in the pre-measurement (server-rendered) grid: about two pages. */
+const STATIC_CARD_LIMIT = 24;
 
 const SORTS = [
   { value: "top", label: "Top" },
@@ -33,11 +35,14 @@ function VirtualRows({
   columns,
   base,
   liked,
+  unresolved,
 }: {
   items: PublicQuizPage["items"];
   columns: number;
   base: ExploreBase;
   liked: Set<string>;
+  /** Ids whose liked state isn't known yet: their like stays disabled. */
+  unresolved: Set<string>;
 }) {
   const rows = useMemo(() => {
     const out: PublicQuizPage["items"][] = [];
@@ -51,6 +56,26 @@ function VirtualRows({
     estimateSize: 200,
     gap: 16,
   });
+  const virtualRows = virtualizer.getVirtualItems();
+
+  // Server render (and the first client frame) has no viewport to measure:
+  // render the first cards as a plain grid so the HTML carries their titles
+  // and links for crawlers and no-JS visitors.
+  if (virtualRows.length === 0 && items.length > 0) {
+    return (
+      <div ref={listRef} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.slice(0, STATIC_CARD_LIMIT).map((quiz) => (
+          <PublicQuizCard
+            key={quiz.id}
+            quiz={quiz}
+            base={base}
+            liked={liked.has(quiz.id)}
+            likedReady={!unresolved.has(quiz.id)}
+          />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -58,7 +83,7 @@ function VirtualRows({
       className="relative w-full"
       style={{ height: virtualizer.getTotalSize() }}
     >
-      {virtualizer.getVirtualItems().map((row) => (
+      {virtualRows.map((row) => (
         <div
           key={row.index}
           data-index={row.index}
@@ -75,6 +100,7 @@ function VirtualRows({
               quiz={quiz}
               base={base}
               liked={liked.has(quiz.id)}
+              likedReady={!unresolved.has(quiz.id)}
             />
           ))}
         </div>
@@ -122,14 +148,15 @@ export default function ExploreClient(props: {
     () => (pages ?? []).map((p) => p.items.map((i) => i.id)),
     [pages],
   );
-  const { liked } = useLikedSet(idGroups, Boolean(session));
+  const { liked, unresolved } = useLikedSet(idGroups, session?.user.id);
 
   const isMd = useMediaQuery("(min-width: 768px)");
   const isLg = useMediaQuery("(min-width: 1024px)");
   const columns = isLg ? 3 : isMd ? 2 : 1;
 
   const sentinel = useLoadMoreOnScroll({
-    hasMore: Boolean(query.hasNextPage),
+    // After a failed page, wait for the retry button rather than looping.
+    hasMore: Boolean(query.hasNextPage) && !query.isFetchNextPageError,
     loading: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
   });
@@ -196,6 +223,7 @@ export default function ExploreClient(props: {
           columns={columns}
           base={props.base}
           liked={liked}
+          unresolved={unresolved}
         />
       )}
 

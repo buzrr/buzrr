@@ -32,6 +32,72 @@ function acknowledged(quizId: string, status: QuizListingStatus) {
   }
 }
 
+/**
+ * The notice itself, for a list of quizzes (e.g. the home cards' Edit):
+ * `guard(quizId, status, action)` runs the action or first shows `modal`.
+ */
+export function useReapprovalPrompt() {
+  const [pending, setPending] = useState<{
+    quizId: string;
+    status: QuizListingStatus;
+    action: () => void;
+  } | null>(null);
+  // Keep the copy while the modal animates closed.
+  const [shownStatus, setShownStatus] = useState<QuizListingStatus>("none");
+  const notice = reapprovalNotice(shownStatus);
+
+  const guard = useCallback(
+    (quizId: string, status: QuizListingStatus, action: () => void) => {
+      if (!needsReapprovalNotice(status, acknowledged(quizId, status))) {
+        action();
+        return;
+      }
+      setShownStatus(status);
+      setPending({ quizId, status, action });
+    },
+    [],
+  );
+
+  const proceed = () => {
+    if (!pending) return;
+    try {
+      sessionStorage.setItem(
+        reapprovalAckKey(pending.quizId, pending.status),
+        "1",
+      );
+    } catch {
+      // storage unavailable: the notice just shows again next time
+    }
+    setPending(null);
+    pending.action();
+  };
+
+  const modal = notice ? (
+    <BasicModal
+      btnTitle={notice.title}
+      icon={<LuShieldAlert size={22} />}
+      open={pending !== null}
+      onClose={() => setPending(null)}
+    >
+      <div className="px-5 pt-3 pb-6 md:px-7 flex flex-col gap-5">
+        <p className="text-[15px] leading-relaxed text-off-dark dark:text-muted-dark">
+          {notice.body}
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setPending(null)}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={proceed} autoFocus>
+            Continue editing
+          </Button>
+        </div>
+      </div>
+    </BasicModal>
+  ) : null;
+
+  return { guard, modal };
+}
+
 export function ReapprovalGateProvider({
   quizId,
   status,
@@ -41,60 +107,17 @@ export function ReapprovalGateProvider({
   status: QuizListingStatus;
   children: React.ReactNode;
 }) {
-  const [pending, setPending] = useState<(() => void) | null>(null);
-  const notice = reapprovalNotice(status);
-
+  const prompt = useReapprovalPrompt();
+  const { guard: promptGuard } = prompt;
   const guard = useCallback<Guard>(
-    (action) => {
-      if (!needsReapprovalNotice(status, acknowledged(quizId, status))) {
-        action();
-        return;
-      }
-      setPending(() => action);
-    },
-    [quizId, status],
+    (action) => promptGuard(quizId, status, action),
+    [promptGuard, quizId, status],
   );
-
-  const proceed = () => {
-    try {
-      sessionStorage.setItem(reapprovalAckKey(quizId, status), "1");
-    } catch {
-      // storage unavailable: the notice just shows again next time
-    }
-    const action = pending;
-    setPending(null);
-    action?.();
-  };
 
   return (
     <GateContext.Provider value={guard}>
       {children}
-      {notice && (
-        <BasicModal
-          btnTitle={notice.title}
-          icon={<LuShieldAlert size={22} />}
-          open={pending !== null}
-          onClose={() => setPending(null)}
-        >
-          <div className="px-5 pt-3 pb-6 md:px-7 flex flex-col gap-5">
-            <p className="text-[15px] leading-relaxed text-off-dark dark:text-muted-dark">
-              {notice.body}
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPending(null)}
-              >
-                Cancel
-              </Button>
-              <Button size="sm" onClick={proceed} autoFocus>
-                Continue editing
-              </Button>
-            </div>
-          </div>
-        </BasicModal>
-      )}
+      {prompt.modal}
     </GateContext.Provider>
   );
 }

@@ -27,6 +27,7 @@ import { prisma, connectDatabase } from "../dist/index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = join(here, "..");
 const migrationsDir = join(pkg, "migrations");
+const sqlDir = join(pkg, "sql");
 
 const prismaCli = (...args) =>
   execFileSync("node", [require_resolve_prisma(), ...args], {
@@ -56,6 +57,13 @@ await prisma.$disconnect();
 if (!hasHistory) {
   console.log("No migration history: creating the schema and baselining.");
   prismaCli("db", "push");
+  // `db push` only knows the Prisma schema: database objects that exist only
+  // in migration SQL (triggers, functions) are installed here instead.
+  for (const file of readdirSync(sqlDir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    prismaCli("db", "execute", "--file", join(sqlDir, file));
+  }
   const migrations = readdirSync(migrationsDir)
     .filter((name) => statSync(join(migrationsDir, name)).isDirectory())
     .sort();

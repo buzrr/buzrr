@@ -89,23 +89,37 @@ export function usePublicQuizQuestionsInfiniteQuery(
  * Which of the given quiz ids the signed-in user liked: one small lookup per
  * page of ids, so the (cacheable) list itself never depends on the viewer.
  */
-export function useLikedSet(idGroups: string[][], enabled: boolean) {
+export function useLikedSet(
+  idGroups: string[][],
+  /** The signed-in viewer; liked state is never shared across accounts. */
+  viewerId: string | undefined,
+) {
   const results = useQueries({
     queries: idGroups.map((ids) => ({
-      queryKey: queryKeys.publicQuizzes.liked(ids.join(",")),
+      queryKey: queryKeys.publicQuizzes.liked(viewerId ?? "", ids.join(",")),
       queryFn: () => publicQuizzesApi.likedIds(ids),
-      enabled: enabled && ids.length > 0,
+      enabled: Boolean(viewerId) && ids.length > 0,
       staleTime: 5 * 60_000,
     })),
   });
-  const ready = results.every((r) => !r.isLoading);
-  const key = results.map((r) => r.data?.ids.join(",") ?? "").join("|");
-  const set = useMemo(
-    () => new Set(results.flatMap((r) => r.data?.ids ?? [])),
+  // Unresolved: still loading, or failed (its liked state is unknown).
+  const unresolvedOf = (r: (typeof results)[number]) =>
+    r.isLoading || r.isError;
+  const ready = !results.some(unresolvedOf);
+  const key = results
+    .map((r) => `${unresolvedOf(r) ? "?" : ""}${r.data?.ids.join(",") ?? ""}`)
+    .join("|");
+  const { set, unresolved } = useMemo(
+    () => ({
+      set: new Set(results.flatMap((r) => r.data?.ids ?? [])),
+      unresolved: new Set(
+        results.flatMap((r, i) => (unresolvedOf(r) ? idGroups[i]! : [])),
+      ),
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures the data
     [key],
   );
-  return { liked: set, ready };
+  return { liked: set, ready, unresolved };
 }
 
 /**
@@ -116,7 +130,23 @@ export function useCommitLike() {
   const queryClient = useQueryClient();
   return useCallback(
     async (quizId: string, liked: boolean): Promise<LikeState> => {
-      const state = await publicQuizzesApi.setLiked(quizId, liked);
+      let state: LikeState;
+      try {
+        state = await publicQuizzesApi.setLiked(quizId, liked);
+      } catch (err) {
+        // The write may have landed anyway (e.g. a timeout): refetch the
+        // views that show it rather than trust the optimistic revert.
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.publicQuizzes.lists,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.publicQuizzes.preview(quizId),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["publicQuizzes", "liked"],
+        });
+        throw err;
+      }
       queryClient.setQueriesData<InfiniteData<PublicQuizPage>>(
         { queryKey: queryKeys.publicQuizzes.lists },
         (data) =>

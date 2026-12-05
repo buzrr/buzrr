@@ -425,6 +425,18 @@ export class GameEngineService
       this.logger.error(`Cannot start ${gameCode}: no session`);
       return;
     }
+    // Someone else's quiz plays only while it is listed: an edit since the
+    // room opened sends it back to review, and unreviewed content must not
+    // reach this host's players. The owner may always play their own.
+    if (
+      session.creatorId !== session.quiz.userId &&
+      session.quiz.listingStatus !== "approved"
+    ) {
+      this.logger.warn(
+        `Cannot start ${gameCode}: quiz ${session.quizId} is no longer listed`,
+      );
+      return;
+    }
 
     // A row whose type this build doesn't know (or whose content no longer
     // passes its type's checks) is skipped, not allowed to sink the game.

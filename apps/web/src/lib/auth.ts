@@ -63,6 +63,17 @@ function getAuth(): Auth {
                 "Cancel your Buzrr Pro subscription from Plan & Billing before deleting your profile.",
             });
           }
+          // The FK cascade would drop this user's likes without touching the
+          // quizzes' `likeCount`. One statement removes each like and
+          // decrements its quiz: a row a concurrent unlike already deleted
+          // isn't returned here, so no like is ever counted off twice.
+          await prisma.$executeRaw`
+            WITH gone AS (
+              DELETE FROM "QuizLike" WHERE "userId" = ${user.id}
+              RETURNING "quizId"
+            )
+            UPDATE "Quiz" q SET "likeCount" = GREATEST(q."likeCount" - 1, 0)
+            FROM gone WHERE q."id" = gone."quizId"`;
         },
       },
     },

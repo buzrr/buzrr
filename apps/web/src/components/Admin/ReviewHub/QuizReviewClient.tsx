@@ -128,7 +128,8 @@ export default function QuizReviewClient({
     gap: 12,
   });
   const sentinel = useLoadMoreOnScroll({
-    hasMore: Boolean(query.hasNextPage),
+    // After a failed page, wait for the Retry button rather than looping.
+    hasMore: Boolean(query.hasNextPage) && !query.isFetchNextPageError,
     loading: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
   });
@@ -190,6 +191,19 @@ export default function QuizReviewClient({
         Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-[88px] rounded-2xl" />
         ))
+      ) : query.isError && items.length === 0 ? (
+        <EmptyState
+          title="Couldn't load quizzes"
+          action={
+            <button
+              type="button"
+              onClick={() => void query.refetch()}
+              className="rounded-lg px-4 py-2 text-sm font-semibold bg-lprimary text-white dark:bg-dprimary dark:text-dark cursor-pointer"
+            >
+              Try again
+            </button>
+          }
+        />
       ) : items.length === 0 ? (
         <EmptyState title={q ? `Nothing matches “${q}”` : EMPTY_TEXT[status]} />
       ) : (
@@ -219,6 +233,15 @@ export default function QuizReviewClient({
         <p className="text-center text-sm text-off-dark dark:text-muted-dark">
           Loading more…
         </p>
+      )}
+      {query.isFetchNextPageError && !query.isFetchingNextPage && (
+        <button
+          type="button"
+          onClick={() => void query.fetchNextPage()}
+          className="mx-auto rounded-lg px-4 py-2 text-sm font-semibold text-lprimary dark:text-dprimary cursor-pointer"
+        >
+          Couldn&apos;t load more — retry
+        </button>
       )}
 
       <QuizReviewModal quizId={openId} onClose={() => setOpenId(null)} />

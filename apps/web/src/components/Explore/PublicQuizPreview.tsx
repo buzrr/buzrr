@@ -51,9 +51,15 @@ function QuestionList(props: {
     gap: 8,
     overscan: 8,
   });
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = query;
   const sentinel = useLoadMoreOnScroll({
-    hasMore: Boolean(hasNextPage),
+    // After a failed page, wait for the retry button rather than looping.
+    hasMore: Boolean(hasNextPage) && !isFetchNextPageError,
     loading: isFetchingNextPage,
     loadMore: () => void fetchNextPage(),
   });
@@ -121,6 +127,18 @@ function QuestionList(props: {
           Loading more questions…
         </p>
       )}
+      {isFetchNextPageError && !isFetchingNextPage && (
+        <p className="mt-3 text-sm text-off-dark dark:text-muted-dark">
+          Couldn&apos;t load more questions.{" "}
+          <button
+            type="button"
+            onClick={() => void fetchNextPage()}
+            className="font-semibold text-lprimary dark:text-dprimary"
+          >
+            Retry
+          </button>
+        </p>
+      )}
     </>
   );
 }
@@ -140,9 +158,9 @@ export default function PublicQuizPreview(props: {
 }) {
   useScrollTopOnMount();
   const query = usePublicQuizQuery(props.quizId, props.initialData);
-  const { data: session } = useAuthSession();
+  const { data: session, isPending: sessionPending } = useAuthSession();
   const ids = useMemo(() => [[props.quizId]], [props.quizId]);
-  const { liked } = useLikedSet(ids, Boolean(session));
+  const { liked, ready: likedReady } = useLikedSet(ids, session?.user.id);
   const quiz = query.data;
 
   if (query.isPending) {
@@ -212,6 +230,7 @@ export default function PublicQuizPreview(props: {
             authorId={quiz.authorId}
             likeCount={quiz.likeCount}
             liked={liked.has(quiz.id)}
+            likedReady={likedReady}
             size="lg"
           />
           {isOwner ? (
@@ -222,9 +241,12 @@ export default function PublicQuizPreview(props: {
               <LuPencil size={16} aria-hidden /> Open your quiz
             </Link>
           ) : null}
+          {/* Auto-open only once ownership is known; the button reads it on
+            mount, so remount it when the session resolves. */}
           <HostPublicQuizButton
+            key={sessionPending ? "session-pending" : "session-ready"}
             quizId={quiz.id}
-            autoOpen={props.autoOpenHost && !isOwner}
+            autoOpen={props.autoOpenHost && !sessionPending && !isOwner}
           />
         </div>
       </header>

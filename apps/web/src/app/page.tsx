@@ -128,7 +128,7 @@ export default async function Home() {
       value: roundDownStat(platformStats.questionsAnswered),
       // Questions × players over finished games — not answers given, since
       // unanswered questions are included.
-      label: "Questions played",
+      label: "Questions answered",
     },
     { value: roundDownStat(githubStats.stars), label: "GitHub stars" },
   ].filter(
@@ -149,7 +149,9 @@ export default async function Home() {
           webPageSchema({
             path: "/",
             title: DEFAULT_TITLE,
-            description: SITE_DESCRIPTION,
+            // Longer than the meta description on purpose: carries the
+            // "What is Buzrr?" definition that is no longer shown on the page.
+            description: WHAT_IS_BUZRR,
           }),
         ]}
       />
@@ -291,16 +293,9 @@ export default async function Home() {
           </ul>
         </section>
 
-        {/* What is Buzrr + where it fits (internal links to the SEO pages) */}
-        <section className={sectionClass}>
-          <div className="grid lg:grid-cols-[1fr_2fr] gap-6 lg:gap-12">
-            <h2 className={headingClass}>What is Buzrr?</h2>
-            <p className="text-lg text-dark/80 dark:text-off-white leading-relaxed">
-              {WHAT_IS_BUZRR}
-            </p>
-          </div>
-          <LandingVideo />
-        </section>
+        {/* The "What is Buzrr?" definition is not shown on the page; it is
+            the WebPage description in the JSON-LD above. */}
+        <LandingVideo />
 
         {/* Buzrr in numbers */}
         {statTiles.length > 0 && (

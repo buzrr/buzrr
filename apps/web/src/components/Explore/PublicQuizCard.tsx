@@ -23,6 +23,8 @@ export default function PublicQuizCard(props: {
   quiz: PublicQuizCardData;
   base: ExploreBase;
   liked?: boolean;
+  /** False while the viewer's liked state is still loading. */
+  likedReady?: boolean;
 }) {
   const { quiz } = props;
   const href = `${props.base}/${quiz.id}`;
@@ -43,7 +45,7 @@ export default function PublicQuizCard(props: {
             <Link
               href={href}
               prefetch={false}
-              className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none"
+              className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-lprimary dark:focus-visible:after:ring-dprimary"
             >
               {quiz.title}
             </Link>
@@ -70,6 +72,7 @@ export default function PublicQuizCard(props: {
             authorId={quiz.authorId}
             likeCount={quiz.likeCount}
             liked={props.liked ?? false}
+            likedReady={props.likedReady}
           />
           <HostPublicQuizButton quizId={quiz.id} variant="compact" />
         </span>

@@ -9,6 +9,11 @@ import type {
 } from "@buzrr/contract";
 import { Prisma } from "@buzrr/prisma";
 import { PrismaService } from "../../prisma/prisma.service";
+import {
+  encodeQuestionCursor,
+  QUESTION_ORDER,
+  questionsAfter,
+} from "../public-quizzes/question-cursor";
 
 const ITEM_SELECT = {
   id: true,
@@ -38,6 +43,15 @@ const NO_QUESTIONS: QuestionStats = {
   editedCount: 0,
   duelPending: 0,
 };
+
+/** A true / false question's key lives in `config.answer`, not in options. */
+function trueFalseAnswer(type: string, config: unknown): boolean | null {
+  if (type !== "true_false" || !config || typeof config !== "object") {
+    return null;
+  }
+  const answer = (config as { answer?: unknown }).answer;
+  return typeof answer === "boolean" ? answer : null;
+}
 
 /** New/edited since the last listing decision; nothing is flagged on a first review. */
 function changeOf(
@@ -165,15 +179,20 @@ export class QuizReviewService {
   ): Promise<QuizReviewQuestionsPage> {
     const quiz = await this.prisma.db.quiz.findUnique({
       where: { id: quizId },
-      select: { listingReviewedAt: true },
+      // Read before the questions: if an edit lands in between, this page
+      // carries the older version and approving it is a 409, never a pass.
+      select: { listingReviewedAt: true, contentVersion: true },
     });
     if (!quiz) throw new NotFoundException("Quiz not found");
     const rows = await this.prisma.db.question.findMany({
-      where: { quizId },
-      orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      where: query.cursor
+        ? { AND: [{ quizId }, questionsAfter(query.cursor)] }
+        : { quizId },
+      orderBy: QUESTION_ORDER,
       take: query.limit + 1,
-      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       select: {
+        order: true,
+        config: true,
         id: true,
         title: true,
         type: true,
@@ -199,9 +218,11 @@ export class QuizReviewService {
         mediaType: q.mediaType,
         changed: changeOf(q, quiz.listingReviewedAt),
         moderationStatus: q.moderationStatus,
+        answer: trueFalseAnswer(q.type, q.config),
         options: q.options,
       })),
-      nextCursor: hasMore ? page[page.length - 1]!.id : null,
+      nextCursor: hasMore ? encodeQuestionCursor(page[page.length - 1]!) : null,
+      contentVersion: quiz.contentVersion,
     };
   }
 }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -87,10 +88,14 @@ export class GameSessionsService {
         id: dto.quizId,
         OR: [{ userId: user.userId }, { listingStatus: "approved" }],
       },
-      select: { id: true },
+      select: { _count: { select: { questions: true } } },
     });
     if (!quiz) {
       throw new NotFoundException("Unauthorized or quiz not found");
+    }
+    // A room with nothing to play could never start.
+    if (quiz._count.questions === 0) {
+      throw new BadRequestException("This quiz has no questions yet.");
     }
     const maxAttempts = 5;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -374,25 +379,10 @@ export class GameSessionsService {
     return this.prisma.db.gameSession.findUnique({
       where: { id: gameSessionId },
       include: {
-        quiz: {
-          // Players see this: keep the listing review metadata out.
-          omit: {
-            listingNote: true,
-            listingReviewedById: true,
-            listingReviewedAt: true,
-            contentVersion: true,
-            approvedVersion: true,
-          },
-          include: {
-            questions: {
-              include: {
-                options: {
-                  select: { id: true, title: true },
-                },
-              },
-            },
-          },
-        },
+        // Players get the title only: questions arrive over the socket, one
+        // at a time and through their type's public projection, so nothing
+        // here (options, answer keys in `config`, review metadata) leaks.
+        quiz: { select: { id: true, title: true } },
         creator: {
           select: { name: true, image: true },
         },

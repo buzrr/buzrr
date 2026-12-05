@@ -167,16 +167,15 @@ export class QuizListingService {
       });
 
       if (!body.approveDuelQuestions) return { duelApproved: 0 };
-      const pending = await tx.question.findMany({
+      // Only rows still pending at the write: a question that changed
+      // status meanwhile is left alone, and only what moved is counted.
+      const approved = await tx.question.updateManyAndReturn({
         where: { quizId, moderationStatus: "pending" },
+        data: { moderationStatus: "approved", reportCount: 0 },
         select: { id: true },
       });
-      const ids = pending.map((q) => q.id);
+      const ids = approved.map((q) => q.id);
       if (ids.length > 0) {
-        await tx.question.updateMany({
-          where: { id: { in: ids } },
-          data: { moderationStatus: "approved", reportCount: 0 },
-        });
         await tx.questionReport.deleteMany({
           where: { questionId: { in: ids } },
         });

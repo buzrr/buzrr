@@ -15,6 +15,11 @@ import {
 } from "@buzrr/contract";
 import type { Prisma } from "@buzrr/prisma";
 import { PrismaService } from "../../prisma/prisma.service";
+import {
+  encodeQuestionCursor,
+  QUESTION_ORDER,
+  questionsAfter,
+} from "./question-cursor";
 
 const NOT_FOUND = "Quiz not found";
 
@@ -75,7 +80,11 @@ function topAfter(raw: string): Prisma.QuizWhereInput {
   const c = decodeCursor(raw);
   if (
     typeof c.o !== "boolean" ||
+    // `likeCount` is a Postgres int: anything else would fail the query.
     typeof c.v !== "number" ||
+    !Number.isInteger(c.v) ||
+    c.v < -2_147_483_648 ||
+    c.v > 2_147_483_647 ||
     typeof c.id !== "string"
   ) {
     throw new BadRequestException("Invalid cursor");
@@ -170,11 +179,19 @@ export class PublicQuizzesService {
     });
     if (!quiz) throw new NotFoundException(NOT_FOUND);
     const rows = await this.prisma.db.question.findMany({
-      where: { quizId },
-      orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      where: query.cursor
+        ? { AND: [{ quizId }, questionsAfter(query.cursor)] }
+        : { quizId },
+      orderBy: QUESTION_ORDER,
       take: query.limit + 1,
-      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
-      select: { id: true, title: true, type: true, media: true },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        media: true,
+        order: true,
+        createdAt: true,
+      },
     });
     const hasMore = rows.length > query.limit;
     const page = hasMore ? rows.slice(0, query.limit) : rows;
@@ -185,7 +202,7 @@ export class PublicQuizzesService {
         type: q.type,
         hasMedia: Boolean(q.media),
       })),
-      nextCursor: hasMore ? page[page.length - 1]!.id : null,
+      nextCursor: hasMore ? encodeQuestionCursor(page[page.length - 1]!) : null,
     };
   }
 

@@ -47,6 +47,12 @@ function QuestionCard({ q, n }: { q: QuizReviewQuestion; n: number }) {
           className="mt-2 ml-10 max-h-40 rounded-lg object-contain"
         />
       )}
+      {q.answer !== null && (
+        <p className="mt-2 ml-10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm bg-[#20A97C]/15 text-[#178a64] dark:text-[#3fd3a2] font-semibold">
+          <LuCheck size={14} aria-hidden />
+          Answer: {q.answer ? "True" : "False"}
+        </p>
+      )}
       {q.options.length > 0 && (
         <ul className="mt-2 ml-10 grid gap-1.5 sm:grid-cols-2">
           {q.options.map((o) => (
@@ -89,14 +95,21 @@ function QuestionList({ quizId }: { quizId: string }) {
   });
   const items = virtualizer.getVirtualItems();
   const lastIndex = items.length ? items[items.length - 1]!.index : -1;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = query;
 
   useEffect(() => {
+    // After a failed page, wait for the Retry button rather than looping.
     if (
       lastIndex >= questions.length - 1 &&
       questions.length > 0 &&
       hasNextPage &&
-      !isFetchingNextPage
+      !isFetchingNextPage &&
+      !isFetchNextPageError
     ) {
       void fetchNextPage();
     }
@@ -105,6 +118,7 @@ function QuestionList({ quizId }: { quizId: string }) {
     questions.length,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     fetchNextPage,
   ]);
 
@@ -154,6 +168,18 @@ function QuestionList({ quizId }: { quizId: string }) {
           Loading more…
         </p>
       )}
+      {isFetchNextPageError && !isFetchingNextPage && (
+        <p className="py-2 text-center text-sm text-off-dark dark:text-muted-dark">
+          Couldn&apos;t load more questions.{" "}
+          <button
+            type="button"
+            onClick={() => void fetchNextPage()}
+            className="font-semibold text-lprimary dark:text-dprimary"
+          >
+            Retry
+          </button>
+        </p>
+      )}
     </div>
   );
 }
@@ -177,6 +203,15 @@ export default function QuizReviewModal({
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const quiz = query.data;
+  // Same cache entry as the list below: the version each loaded page was
+  // read at. Approve only when the questions on screen match the version
+  // being approved; otherwise reload them first.
+  const questionsQuery = useQuizReviewQuestionsQuery(quizId);
+  const pages = questionsQuery.data?.pages;
+  const questionsInSync =
+    !!quiz &&
+    !!pages?.length &&
+    pages.every((p) => p.contentVersion === quiz.contentVersion);
   const busy = approve.isPending || reject.isPending;
 
   const close = () => {
@@ -191,7 +226,7 @@ export default function QuizReviewModal({
   const onError = (err: unknown) => toast.error(getApiErrorMessage(err));
 
   const doApprove = () => {
-    if (!quiz) return;
+    if (!quiz || !questionsInSync) return;
     approve.mutate(
       {
         quizId: quiz.id,
@@ -306,6 +341,21 @@ export default function QuizReviewModal({
             </>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              {canApprove && pages?.length && !questionsInSync ? (
+                <p className="text-sm text-[#c9821f]">
+                  The owner edited this quiz while it was open.{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void query.refetch();
+                      void questionsQuery.refetch();
+                    }}
+                    className="font-semibold underline"
+                  >
+                    Reload
+                  </button>
+                </p>
+              ) : null}
               {canApprove && quiz.duelPending > 0 && (
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input
@@ -334,7 +384,12 @@ export default function QuizReviewModal({
                   <Button
                     size="sm"
                     onClick={doApprove}
-                    disabled={busy}
+                    disabled={busy || !questionsInSync}
+                    title={
+                      questionsInSync
+                        ? undefined
+                        : "The quiz changed while open — reload to review the latest version"
+                    }
                     isLoading={approve.isPending}
                     leftIcon={<LuCheck size={16} />}
                   >

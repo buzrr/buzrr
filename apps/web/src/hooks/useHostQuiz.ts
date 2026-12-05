@@ -5,7 +5,8 @@ import { useCallback } from "react";
 import { toast } from "react-toastify";
 import type { GameSettings } from "@buzrr/contract";
 import { getApiErrorMessage } from "@/lib/api/errors";
-import { useCreateGameSessionMutation } from "@/lib/modules/game-sessions/hooks";
+import { useMutation } from "@tanstack/react-query";
+import { gameSessionsApi } from "@/lib/modules/game-sessions/api";
 import { setPlayers } from "@/state/admin/playersSlice";
 import { useAppDispatch } from "@/state/hooks";
 
@@ -16,24 +17,25 @@ import { useAppDispatch } from "@/state/hooks";
 export function useHostQuiz(quizId: string) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const mutation = useCreateGameSessionMutation();
+  // Mutation-level callbacks, not per-`mutate` ones: those are dropped if
+  // the caller unmounts mid-request (e.g. a virtualized Explore card scrolled
+  // away), which would strand the new room without navigating to it.
+  const mutation = useMutation({
+    mutationFn: gameSessionsApi.create,
+    onSuccess: (res) => {
+      dispatch(setPlayers([]));
+      router.push(`/admin/play/${res.id}`);
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err));
+    },
+  });
 
   const start = useCallback(
     (settings: GameSettings) => {
-      mutation.mutate(
-        { quizId, ...settings },
-        {
-          onSuccess: (res) => {
-            dispatch(setPlayers([]));
-            router.push(`/admin/play/${res.id}`);
-          },
-          onError: (err) => {
-            toast.error(getApiErrorMessage(err));
-          },
-        },
-      );
+      mutation.mutate({ quizId, ...settings });
     },
-    [dispatch, mutation, quizId, router],
+    [mutation, quizId],
   );
 
   return {

@@ -18,6 +18,7 @@ import {
   MediaUnavailableError,
   UnsupportedMediaError,
 } from "../../common/storage/media-storage";
+import type { Prisma } from "@buzrr/prisma";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { AuthUser } from "../../common/decorators/current-user.decorator";
 import {
@@ -202,7 +203,7 @@ export class QuestionsService {
     body: MultipartBody,
     file: Express.Multer.File | undefined,
   ): Promise<void> {
-    const quiz = await this.assertQuizOwned(quizId, user.userId);
+    await this.assertQuizOwned(quizId, user.userId);
 
     const title = body.title?.trim();
     const time = body.time;
@@ -293,14 +294,23 @@ export class QuestionsService {
     // reviewed text may have changed. Moderation only feeds the duel pool, so
     // content duels can't play (polls, multi-answer questions, …) skips the
     // queue and stays out of it.
-    const moderationStatus = !quiz.isPublic
-      ? "draft"
-      : isDuelEligible(type, definition)
-        ? "pending"
-        : "unapproved";
+    const duelEligible = isDuelEligible(type, definition);
+    const moderationStatusFor = (isPublic: boolean) =>
+      !isPublic ? "draft" : duelEligible ? "pending" : "unapproved";
+    // Lock the quiz row first, as a publish toggle does (Quiz, then its
+    // Questions): `isPublic` is read under the lock, so a concurrent publish
+    // can't leave this question a draft in a public quiz, and the two
+    // transactions can't deadlock on opposite lock orders.
+    const lockQuiz = async (tx: Prisma.TransactionClient) => {
+      const [row] = await tx.$queryRaw<{ isPublic: boolean }[]>`
+        SELECT "isPublic" FROM "Quiz" WHERE "id" = ${quizId} FOR UPDATE`;
+      if (!row) throw new NotFoundException("Unauthorized or quiz not found");
+      return moderationStatusFor(row.isPublic);
+    };
 
     if (quesId) {
       const delisted = await this.prisma.db.$transaction(async (tx) => {
+        const moderationStatus = await lockQuiz(tx);
         await tx.question.update({
           where: { id: quesId },
           data: {
@@ -336,6 +346,7 @@ export class QuestionsService {
       }
     } else {
       const delisted = await this.prisma.db.$transaction(async (tx) => {
+        const moderationStatus = await lockQuiz(tx);
         const count = await tx.question.count({ where: { quizId } });
         await tx.question.create({
           data: {

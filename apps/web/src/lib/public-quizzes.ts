@@ -74,6 +74,24 @@ function topCursor(row: CardRow): string {
   ).toString("base64url");
 }
 
+/**
+ * Same keyset cursor as the API's question pages (`question-cursor.ts`):
+ * the last row's (order, createdAt, id).
+ */
+function questionCursor(row: {
+  order: number;
+  createdAt: Date;
+  id: string;
+}): string {
+  return Buffer.from(
+    JSON.stringify({
+      o: row.order,
+      c: row.createdAt.toISOString(),
+      id: row.id,
+    }),
+  ).toString("base64url");
+}
+
 /** First page of Explore's default view (Top, no search). */
 export const getExploreFirstPage = unstable_cache(
   async (): Promise<PublicQuizPage> => {
@@ -138,7 +156,14 @@ export const getPublicQuizQuestionsFirstPage = unstable_cache(
       where: { quizId, quiz: { listingStatus: "approved" } },
       orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       take: QUIZ_QUESTIONS_PAGE_SIZE + 1,
-      select: { id: true, title: true, type: true, media: true },
+      select: {
+        id: true,
+        title: true,
+        type: true,
+        media: true,
+        order: true,
+        createdAt: true,
+      },
     });
     const hasMore = rows.length > QUIZ_QUESTIONS_PAGE_SIZE;
     const page = hasMore ? rows.slice(0, QUIZ_QUESTIONS_PAGE_SIZE) : rows;
@@ -149,7 +174,7 @@ export const getPublicQuizQuestionsFirstPage = unstable_cache(
         type: q.type,
         hasMedia: Boolean(q.media),
       })),
-      nextCursor: hasMore ? page[page.length - 1]!.id : null,
+      nextCursor: hasMore ? questionCursor(page[page.length - 1]!) : null,
     };
   },
   ["public-quizzes", "questions-first-page"],

@@ -29,6 +29,11 @@ export default function LikeButton(props: {
   likeCount: number;
   /** Server-confirmed liked state for the signed-in viewer. */
   liked: boolean;
+  /**
+   * False until the liked lookup has resolved: the button stays inert so a
+   * click can't act on (and the debounce can't pin) a guessed state.
+   */
+  likedReady?: boolean;
   size?: "sm" | "lg";
 }) {
   const { data: session, isPending } = useAuthSession();
@@ -88,7 +93,7 @@ export default function LikeButton(props: {
       type="button"
       aria-pressed={like.value}
       aria-label={like.value ? `Unlike · ${label}` : `Like · ${label}`}
-      disabled={!userId}
+      disabled={!userId || props.likedReady === false}
       onClick={(e) => {
         // Cards are full-size links; a like must not open the quiz.
         e.preventDefault();
@@ -98,7 +103,7 @@ export default function LikeButton(props: {
       className={clsx(
         baseClass,
         sizeClass,
-        "cursor-pointer active:scale-95",
+        "cursor-pointer active:scale-95 disabled:cursor-default disabled:opacity-60",
         like.value
           ? "bg-[#ef4f6b]/12 text-[#ef4f6b]"
           : "text-off-dark dark:text-muted-dark hover:bg-[#ef4f6b]/10 hover:text-[#ef4f6b]",

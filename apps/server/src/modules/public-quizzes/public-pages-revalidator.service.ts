@@ -7,6 +7,8 @@ const SIGNING_CONTEXT = "buzrr:revalidate:public-quizzes:v1";
 /** Coalesce bursts (bulk edits, a reorder of many rows) into one ping. */
 const FLUSH_DELAY_MS = 500;
 const TIMEOUT_MS = 5_000;
+/** Waits before each retry of a failed ping. */
+const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
 
 /** Signature the web route checks: HMAC-SHA256(secret, context + body). */
 export function signRevalidation(secret: string, body: string): string {
@@ -21,9 +23,14 @@ export function signRevalidation(secret: string, body: string): string {
  * being listed or its public content changes, ping the web app so a takedown
  * or unpublish is visible at once rather than when the caches expire.
  *
- * Call only after the change has committed. Best effort and fire-and-forget:
- * a failed ping just leaves the time-based expiry (≤ a few minutes) in charge.
- * Signed with `BETTER_AUTH_SECRET`, which web and server already share.
+ * Call only after the change has committed. Fire-and-forget, with a few
+ * retries (in-process: lost on restart). If every attempt fails, the
+ * time-based expiry is what's left: up to 5 minutes for the Explore first
+ * page, quiz previews and question titles, and up to 1 hour for the landing
+ * shelf and the sitemap. Hosting never relies on these caches — creating a
+ * room re-checks the listing in Postgres — so a missed ping only delays what
+ * the public pages show. Signed with `BETTER_AUTH_SECRET`, which web and
+ * server already share.
  */
 @Injectable()
 export class PublicPagesRevalidator {
@@ -61,9 +68,28 @@ export class PublicPagesRevalidator {
     const quizIds = [...this.pending];
     this.pending = new Set();
     if (!this.url || quizIds.length === 0) return;
+    await this.send(quizIds, 0);
+  }
+
+  private async send(quizIds: string[], attempt: number): Promise<void> {
+    if (!this.url) return;
+    if (!(await this.ping(this.url, quizIds))) {
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) {
+        this.logger.error(
+          `Revalidation gave up after ${attempt + 1} attempts; caches expire on their own`,
+        );
+        return;
+      }
+      setTimeout(() => void this.send(quizIds, attempt + 1), delay).unref?.();
+    }
+  }
+
+  /** One signed POST; true when the web app accepted it. */
+  private async ping(url: string, quizIds: string[]): Promise<boolean> {
     const body = JSON.stringify({ quizIds });
     try {
-      const res = await fetch(this.url, {
+      const res = await fetch(url, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -72,13 +98,13 @@ export class PublicPagesRevalidator {
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!res.ok) {
-        this.logger.warn(`Revalidation ping failed: HTTP ${res.status}`);
-      }
+      if (res.ok) return true;
+      this.logger.warn(`Revalidation ping failed: HTTP ${res.status}`);
     } catch (err) {
       this.logger.warn(
         `Revalidation ping failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
+    return false;
   }
 }

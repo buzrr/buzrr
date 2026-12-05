@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { LEGAL_PAGES } from "@/data/legal";
 import { MARKETING_PAGES } from "@/data/marketing/pages";
 import { lastCommitDate } from "@/lib/seo/last-modified";
@@ -20,8 +21,13 @@ const SITEMAP_QUIZ_LIMIT = 500;
  * truthfully (see lib/seo/last-modified.ts).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // A build without a database (e.g. a Docker image build) just omits them.
-  const quizzes = await getListedQuizIds(SITEMAP_QUIZ_LIMIT).catch(() => []);
+  // A build without a database (e.g. a Docker image build) just omits them;
+  // at runtime a failed lookup throws, so a regeneration error keeps the
+  // last good sitemap instead of publishing one without quiz URLs.
+  const quizzes = await getListedQuizIds(SITEMAP_QUIZ_LIMIT).catch((err) => {
+    if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) return [];
+    throw err;
+  });
   return [
     { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/explore"), changeFrequency: "daily", priority: 0.8 },

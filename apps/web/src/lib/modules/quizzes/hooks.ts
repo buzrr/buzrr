@@ -70,7 +70,9 @@ export function useUpdateQuizMutation() {
       description?: string;
       isPublic?: boolean;
     }) => quizzesApi.update(quizId, body),
-    onSuccess: (_data, variables) => {
+    // Settled, not success: a failed request (e.g. a timeout) may still have
+    // written, so refetch either way.
+    onSettled: (_data, _err, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.quizzes.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.quizzes.detail(variables.quizId),

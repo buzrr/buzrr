@@ -56,7 +56,8 @@ export const queryKeys = {
     preview: (quizId: string) => ["publicQuizzes", "preview", quizId] as const,
     questions: (quizId: string) =>
       ["publicQuizzes", "questions", quizId] as const,
-    liked: (ids: string) => ["publicQuizzes", "liked", ids] as const,
+    liked: (viewerId: string, ids: string) =>
+      ["publicQuizzes", "liked", viewerId, ids] as const,
   },
   categories: {
     all: ["categories"] as const,

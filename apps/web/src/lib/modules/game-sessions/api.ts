@@ -1,13 +1,6 @@
 import type { GameSettings, SessionReport } from "@buzrr/contract";
 import type { AxiosInstance } from "axios";
-import type {
-  GameSession,
-  Option,
-  Player,
-  Question,
-  Quiz,
-  User,
-} from "@/types/db";
+import type { GameSession, Player, Quiz, User } from "@/types/db";
 import {
   createPlayerAuthedApiClient,
   getAuthApiClient,
@@ -139,11 +132,7 @@ export async function getResultReport(client: AxiosInstance, resultId: string) {
 }
 
 export type PlayerPlayGame = GameSession & {
-  quiz: Quiz & {
-    questions: (Question & {
-      options: Pick<Option, "id" | "title">[];
-    })[];
-  };
+  quiz: Pick<Quiz, "id" | "title">;
   creator: Pick<User, "name" | "image">;
 };
 

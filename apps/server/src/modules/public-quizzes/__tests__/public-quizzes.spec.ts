@@ -322,8 +322,12 @@ describe("public quiz library", () => {
 
       const top = await collect("top");
       expect(new Set(top).size).toBe(top.length);
+      // Other tests in this run list quizzes too: all three must be present,
+      // in this order (an absent id would make an indexOf comparison pass).
+      expect(top.filter((id) => [official, popular, mid].includes(id))).toEqual(
+        [official, popular, mid],
+      );
       expect(top[0]).toBe(official);
-      expect(top.indexOf(popular)).toBeLessThan(top.indexOf(mid));
 
       const fresh = await collect("new");
       expect(new Set(fresh)).toEqual(new Set(top));
@@ -350,6 +354,15 @@ describe("public quiz library", () => {
         cursor = page.nextCursor ?? undefined;
       } while (cursor);
       expect(seen).toEqual(["Seed question", "Q2", "Q3", "Q4", "Q5"]);
+
+      // The cursor survives its anchor question being deleted.
+      const first = await explore.questions(id, { limit: 2 });
+      await questions.delete(as("owner"), first.items[1]!.id);
+      const rest = await explore.questions(id, {
+        cursor: first.nextCursor!,
+        limit: 10,
+      });
+      expect(rest.items.map((q) => q.title)).toEqual(["Q3", "Q4", "Q5"]);
 
       const reviewPage = await review.questions(id, { limit: 3 });
       expect(reviewPage.items).toHaveLength(3);

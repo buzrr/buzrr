@@ -13,7 +13,9 @@ type Props = { params: Promise<{ quizId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { quizId } = await params;
-  const quiz = await getPublicQuizPreview(quizId).catch(() => null);
+  // A failed lookup throws (error page, retried on the next request); only
+  // a quiz that isn't listed is a 404.
+  const quiz = await getPublicQuizPreview(quizId);
   if (!quiz) return { title: "Quiz not found", robots: { index: false } };
   return buildPageMetadata({
     title: `${quiz.title} — free live quiz`,
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PublicQuizPage({ params }: Props) {
   const { quizId } = await params;
   const [quiz, questions] = await Promise.all([
-    getPublicQuizPreview(quizId).catch(() => null),
+    getPublicQuizPreview(quizId),
     getPublicQuizQuestionsFirstPage(quizId).catch(() => undefined),
   ]);
   if (!quiz) notFound();
