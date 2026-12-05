@@ -86,6 +86,8 @@ model User {
   questions           Question[]
   categoryRatings     UserCategoryRating[]
   duelDays            DuelDay[]
+  quizLikes           QuizLike[]
+  reviewedQuizzes     Quiz[]               @relation("QuizListingReviewer")
 
   @@index([role])
   @@map("users")
@@ -105,19 +107,61 @@ model Verification {
 }
 
 model Quiz {
-  id           String        @id @default(cuid())
-  title        String
-  description  String?
-  userId       String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  thumbnail    String?
-  /// Public quizzes feed the duel-mode question pool.
-  isPublic     Boolean       @default(false)
-  gameResults  GameResult[]
-  gameSessions GameSession[]
-  questions    Question[]
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                  String            @id @default(cuid())
+  title               String
+  description         String?
+  userId              String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  thumbnail           String?
+  /// The owner's intent to publish. Submits the quiz for Explore review
+  /// (`listingStatus`) and its scored questions for duel-pool review.
+  isPublic            Boolean           @default(false)
+  /// Explore listing gate (ADR-016). Listed iff `approved`; unpublishing
+  /// resets it to `none`, so `approved` always implies `isPublic`. Every
+  /// transition goes through public-quizzes/quiz-listing.service.ts.
+  listingStatus       QuizListingStatus @default(none)
+  /// Bumped by every content edit that needs re-review (question create or
+  /// edit; title/description/thumbnail change). Deletes and reorders don't.
+  contentVersion      Int               @default(0)
+  /// `contentVersion` an admin last approved; republishing an unchanged quiz
+  /// goes straight back to `approved`.
+  approvedVersion     Int?
+  listingRequestedAt  DateTime?
+  listingReviewedAt   DateTime?
+  listingReviewedById String?
+  /// Rejection / takedown reason shown to the owner.
+  listingNote         String?
+  /// Set on the first approval only; drives Explore's "New" sort.
+  publishedAt         DateTime?
+  /// Denormalized `QuizLike` count, changed in the same transaction as the
+  /// like row (only when a row was actually inserted or deleted).
+  likeCount           Int               @default(0)
+  /// Author is a superadmin: pinned first in Explore's Top sort. Recomputed
+  /// on every listing transition.
+  isOfficial          Boolean           @default(false)
+  gameResults         GameResult[]
+  gameSessions        GameSession[]
+  questions           Question[]
+  likes               QuizLike[]
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingReviewedBy   User?             @relation("QuizListingReviewer", fields: [listingReviewedById], references: [id], onDelete: SetNull)
+
+  @@index([listingStatus, isOfficial(sort: Desc), likeCount(sort: Desc), id(sort: Desc)])
+  @@index([listingStatus, publishedAt(sort: Desc), id(sort: Desc)])
+  @@index([listingStatus, listingRequestedAt, id])
+}
+
+/// One like per (quiz, user); the PK makes liking idempotent.
+model QuizLike {
+  quizId    String
+  userId    String
+  createdAt DateTime @default(now())
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([quizId, userId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Question {
@@ -136,6 +180,10 @@ model Question {
   /// Author; the ownership check for edits. Backfilled from `Quiz.userId`.
   createdById      String?
   createdAt        DateTime           @default(now())
+  /// Last author create/edit — set explicitly by questions.service (not
+  /// @updatedAt, which moderation and retagging would also bump). Marks
+  /// questions edited since the quiz's last listing review.
+  contentUpdatedAt DateTime           @default(now())
   timeOut          Int                @default(15)
   media            String?
   mediaType        String?
@@ -420,6 +468,13 @@ enum Role {
   user
   admin
   superadmin
+}
+
+enum QuizListingStatus {
+  none
+  pending
+  approved
+  rejected
 }
 
 enum ModerationStatus {

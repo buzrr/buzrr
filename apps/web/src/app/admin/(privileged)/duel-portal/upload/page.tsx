@@ -1,5 +1,5 @@
-import BulkUploadClient from "@/components/Admin/DuelPortal/BulkUploadClient";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <BulkUploadClient />;
+  redirect("/admin/moderation/upload");
 }

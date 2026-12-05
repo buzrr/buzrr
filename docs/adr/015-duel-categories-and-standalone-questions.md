@@ -26,7 +26,7 @@ every question belonged to a quiz, ownership was derived only through
    Admins retag from the moderation queue without re-moderation, since
    categories only choose which pool serves a question. _(2026-10-15:
    tagging became admin-only — the quiz editor and `POST /quizzes/import` no
-   longer accept categories; admins tag from the Duel Portal.)_ Players see only
+   longer accept categories; admins tag from the Review Hub, formerly the Duel Portal.)_ Players see only
    categories with a full duel's worth (7) of pool questions.
 3. **A rating per category.** `UserCategoryRating` (lazy, default 1200)
    holds a category's rating and its own provisional K-factor count; Random
@@ -55,7 +55,7 @@ scoring is unchanged.
 - A user can change their time zone, which could repeat or skip a day once;
   accepted for a streak with no rewards attached.
 - The seed script ships 20 categories; admins create, edit and delete them
-  from the Duel Portal (`/admin/duel-portal/categories`).
+  from the Review Hub (`/admin/moderation/categories`; the Duel Portal was renamed in ADR-016).
 
 ## Evidence
 

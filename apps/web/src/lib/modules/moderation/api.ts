@@ -1,10 +1,15 @@
 import type { AxiosInstance } from "axios";
 import type {
+  ApproveQuizBody,
   BulkModerationResult,
   BulkSetCategories,
   CreateStandaloneQuestionsBody,
   ModerationCounts,
   ModerationListStatus,
+  QuizReviewDetail,
+  QuizReviewPage,
+  QuizReviewQuestionsPage,
+  QuizReviewStatus,
 } from "@buzrr/contract";
 import type { Option, Question } from "@/types/db";
 import { getAuthApiClient } from "@/lib/api/client";
@@ -105,7 +110,69 @@ export async function reportQuestion(client: AxiosInstance, id: string) {
   await client.post(`/questions/${id}/report`);
 }
 
+export async function listQuizReviews(
+  client: AxiosInstance,
+  params: { status: QuizReviewStatus; q?: string; cursor?: string },
+) {
+  const { data } = await client.get<QuizReviewPage>("/moderation/quizzes", {
+    params: {
+      status: params.status,
+      ...(params.q ? { q: params.q } : {}),
+      ...(params.cursor ? { cursor: params.cursor } : {}),
+    },
+  });
+  return data;
+}
+
+export async function getQuizReview(client: AxiosInstance, quizId: string) {
+  const { data } = await client.get<QuizReviewDetail>(
+    `/moderation/quizzes/${quizId}`,
+  );
+  return data;
+}
+
+export async function getQuizReviewQuestions(
+  client: AxiosInstance,
+  quizId: string,
+  cursor?: string,
+) {
+  const { data } = await client.get<QuizReviewQuestionsPage>(
+    `/moderation/quizzes/${quizId}/questions`,
+    { params: cursor ? { cursor } : {} },
+  );
+  return data;
+}
+
+export async function approveQuiz(
+  client: AxiosInstance,
+  quizId: string,
+  body: ApproveQuizBody,
+) {
+  const { data } = await client.patch<{ duelApproved: number }>(
+    `/moderation/quizzes/${quizId}/approve`,
+    body,
+  );
+  return data;
+}
+
+export async function rejectQuiz(
+  client: AxiosInstance,
+  quizId: string,
+  note: string,
+) {
+  await client.patch(`/moderation/quizzes/${quizId}/reject`, { note });
+}
+
 export const moderationApi = {
+  quizzes: (params: Parameters<typeof listQuizReviews>[1]) =>
+    listQuizReviews(getAuthApiClient(), params),
+  quiz: (quizId: string) => getQuizReview(getAuthApiClient(), quizId),
+  quizQuestions: (quizId: string, cursor?: string) =>
+    getQuizReviewQuestions(getAuthApiClient(), quizId, cursor),
+  approveQuiz: (quizId: string, body: ApproveQuizBody) =>
+    approveQuiz(getAuthApiClient(), quizId, body),
+  rejectQuiz: (quizId: string, note: string) =>
+    rejectQuiz(getAuthApiClient(), quizId, note),
   queue: (status: ModerationListStatus, cursor?: string) =>
     listModerationQueue(getAuthApiClient(), status, cursor),
   counts: () => getModerationCounts(getAuthApiClient()),

@@ -6,6 +6,8 @@ import type { MediaStorage } from "../../../common/storage/media-storage";
 import type { PrismaService } from "../../../prisma/prisma.service";
 import type { EntitlementsService } from "../../billing/entitlements.service";
 import { CategoriesService } from "../../categories/categories.service";
+import { QuizListingService } from "../../public-quizzes/quiz-listing.service";
+import type { PublicPagesRevalidator } from "../../public-quizzes/public-pages-revalidator.service";
 import { QuestionsService } from "../../questions/questions.service";
 import { requireDatabase } from "../../billing/__tests__/helpers";
 import { ModerationService } from "../moderation.service";
@@ -244,6 +246,11 @@ describe("ModerationService", () => {
       categories,
       // No image in play, so the Pro gate is never consulted.
       {} as EntitlementsService,
+      new QuizListingService(
+        prismaService,
+        // Tests never ping the web app.
+        { quizzesChanged() {} } as unknown as PublicPagesRevalidator,
+      ),
     );
     await questions.upsertFromMultipart(
       { userId } as never,

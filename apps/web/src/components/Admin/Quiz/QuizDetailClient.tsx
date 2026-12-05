@@ -15,6 +15,7 @@ import LeaderboardView from "@/components/Admin/LeaderboardView";
 import Skeleton from "@/components/ui/Skeleton";
 import { IconButton } from "@/components/ui/IconButton";
 import { useQuizDetailQuery } from "@/lib/modules/quizzes/hooks";
+import { ReapprovalGateProvider } from "./ReapprovalGate";
 import { isAxiosError } from "axios";
 import { notFound } from "next/navigation";
 
@@ -56,105 +57,107 @@ export default function QuizDetailClient({ quizId }: { quizId: string }) {
   const questionCount = quiz._count?.questions ?? 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 md:py-4">
-      <div className="text-dark dark:text-white w-full flex flex-col md:flex-row gap-3 md:h-[calc(100dvh-8.5rem)]">
-        <QuizInfoSection quiz={quiz} onShowLeaderboard={setLeaderboardId} />
+    <ReapprovalGateProvider quizId={quiz.id} status={quiz.listingStatus}>
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-2 md:py-4">
+        <div className="text-dark dark:text-white w-full flex flex-col md:flex-row gap-3 md:h-[calc(100dvh-8.5rem)]">
+          <QuizInfoSection quiz={quiz} onShowLeaderboard={setLeaderboardId} />
 
-        {/* Mobile drawer: the quiz info the top bar has no room for
+          {/* Mobile drawer: the quiz info the top bar has no room for
             (description, public toggle, past sessions). */}
-        <div
-          aria-hidden="true"
-          className={clsx(
-            "fixed inset-0 z-10 bg-[#0000006a] md:hidden",
-            !sidebarOpen && "hidden",
-          )}
-          onClick={() => setSidebarOpen(false)}
-        ></div>
-        <div
-          className={clsx(
-            "z-20 p-4 bg-white dark:bg-dark flex-col h-dvh fixed w-[80vw] left-0 top-0 md:hidden overflow-y-auto",
-            sidebarOpen ? "flex" : "hidden",
-          )}
-        >
-          <div className="flex justify-end">
-            <IconButton
-              aria-label="Close quiz info"
-              className="text-dark dark:text-white"
-              onClick={() => setSidebarOpen(false)}
-              icon={<RxCross2 size={22} />}
-            />
-          </div>
-          <QuizInfoContent
-            quiz={quiz}
-            showHostForm={false}
-            onShowLeaderboard={(resultId) => {
-              setLeaderboardId(resultId);
-              setSidebarOpen(false);
-            }}
-          />
-        </div>
-
-        <div className="bg-white dark:bg-dark rounded-xl w-full flex-1 flex flex-col min-h-0">
-          {leaderboardId ? (
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">
-              <LeaderboardView
-                roomId={leaderboardId}
-                onBack={() => setLeaderboardId(null)}
-                backLabel="Back to quiz details"
+          <div
+            aria-hidden="true"
+            className={clsx(
+              "fixed inset-0 z-10 bg-[#0000006a] md:hidden",
+              !sidebarOpen && "hidden",
+            )}
+            onClick={() => setSidebarOpen(false)}
+          ></div>
+          <div
+            className={clsx(
+              "z-20 p-4 bg-white dark:bg-dark flex-col h-dvh fixed w-[80vw] left-0 top-0 md:hidden overflow-y-auto",
+              sidebarOpen ? "flex" : "hidden",
+            )}
+          >
+            <div className="flex justify-end">
+              <IconButton
+                aria-label="Close quiz info"
+                className="text-dark dark:text-white"
+                onClick={() => setSidebarOpen(false)}
+                icon={<RxCross2 size={22} />}
               />
             </div>
-          ) : (
-            <>
-              <div className="p-3 flex items-center gap-2 justify-start md:hidden">
-                <IconButton
-                  aria-label="Open quiz info"
-                  className="text-dark dark:text-white"
-                  onClick={() => setSidebarOpen(true)}
-                  icon={
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-6 w-6"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 6h16M4 12h16m-7 6h7"
-                      />
-                    </svg>
-                  }
-                />
-                <p className="text-dark dark:text-white font-black">
-                  {quiz.title}
-                </p>
-                <span className="ml-auto text-xs font-semibold rounded-lg px-2 py-1 bg-[#c4ee4f] text-[#2c3a08] dark:bg-[#b8e94a] dark:text-[#15200a]">
-                  {`Questions: ${questionCount}`}
-                </span>
-              </div>
-              <div className="w-[95%] mx-auto my-2 md:hidden">
-                <HostQuizForm
-                  quizId={quizId}
-                  disabled={questionCount === 0}
-                  className="w-full"
+            <QuizInfoContent
+              quiz={quiz}
+              showHostForm={false}
+              onShowLeaderboard={(resultId) => {
+                setLeaderboardId(resultId);
+                setSidebarOpen(false);
+              }}
+            />
+          </div>
+
+          <div className="bg-white dark:bg-dark rounded-xl w-full flex-1 flex flex-col min-h-0">
+            {leaderboardId ? (
+              <div className="flex-1 min-h-0 overflow-y-auto p-4">
+                <LeaderboardView
+                  roomId={leaderboardId}
+                  onBack={() => setLeaderboardId(null)}
+                  backLabel="Back to quiz details"
                 />
               </div>
-              <div className="relative flex flex-col flex-1 min-h-0">
-                <div className="relative flex flex-col flex-1 min-h-0 md:overflow-y-auto p-4 md:px-6 gap-4 md:gap-[18px]">
-                  <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-1 md:-mx-6 md:px-6 md:rounded-t-xl bg-white dark:bg-dark flex items-center gap-2 md:gap-3.5">
-                    <AddQuestionMenu quizId={quizId} />
-                    <HideQuestions />
-                  </div>
-                  <AllQues quizId={quizId} />
+            ) : (
+              <>
+                <div className="p-3 flex items-center gap-2 justify-start md:hidden">
+                  <IconButton
+                    aria-label="Open quiz info"
+                    className="text-dark dark:text-white"
+                    onClick={() => setSidebarOpen(true)}
+                    icon={
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="h-6 w-6"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 6h16M4 12h16m-7 6h7"
+                        />
+                      </svg>
+                    }
+                  />
+                  <p className="text-dark dark:text-white font-black">
+                    {quiz.title}
+                  </p>
+                  <span className="ml-auto text-xs font-semibold rounded-lg px-2 py-1 bg-[#c4ee4f] text-[#2c3a08] dark:bg-[#b8e94a] dark:text-[#15200a]">
+                    {`Questions: ${questionCount}`}
+                  </span>
                 </div>
-                <HiddenQuestionsOverlay quizId={quizId} />
-              </div>
-            </>
-          )}
+                <div className="w-[95%] mx-auto my-2 md:hidden">
+                  <HostQuizForm
+                    quizId={quizId}
+                    disabled={questionCount === 0}
+                    className="w-full"
+                  />
+                </div>
+                <div className="relative flex flex-col flex-1 min-h-0">
+                  <div className="relative flex flex-col flex-1 min-h-0 md:overflow-y-auto p-4 md:px-6 gap-4 md:gap-[18px]">
+                    <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-1 md:-mx-6 md:px-6 md:rounded-t-xl bg-white dark:bg-dark flex items-center gap-2 md:gap-3.5">
+                      <AddQuestionMenu quizId={quizId} />
+                      <HideQuestions />
+                    </div>
+                    <AllQues quizId={quizId} />
+                  </div>
+                  <HiddenQuestionsOverlay quizId={quizId} />
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </ReapprovalGateProvider>
   );
 }

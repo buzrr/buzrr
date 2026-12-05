@@ -27,6 +27,7 @@ import {
 } from "../question-types";
 import { CategoriesService } from "../categories/categories.service";
 import { EntitlementsService } from "../billing/entitlements.service";
+import { QuizListingService } from "../public-quizzes/quiz-listing.service";
 import { ReorderQuestionsDto } from "./dto/reorder-questions.dto";
 
 type MultipartBody = Record<string, string | undefined>;
@@ -89,6 +90,7 @@ export class QuestionsService {
     private readonly storage: MediaStorage,
     private readonly categories: CategoriesService,
     private readonly entitlements: EntitlementsService,
+    private readonly listing: QuizListingService,
   ) {}
 
   private async assertQuizOwned(quizId: string, userId: string) {
@@ -156,6 +158,10 @@ export class QuestionsService {
         data: { order: dropOrder },
       }),
     ]);
+    // No re-review for a reorder, but a listed quiz's page shows the order.
+    if (dragQues.quiz.listingStatus === "approved") {
+      this.listing.publicPagesChanged(quizId!);
+    }
 
     return { status: 200, message: "Success" };
   }
@@ -184,6 +190,10 @@ export class QuestionsService {
         data: { order: { decrement: 1 } },
       }),
     ]);
+    // Deletes skip re-review, but a listed quiz's page still changes.
+    if (question.quiz?.listingStatus === "approved") {
+      this.listing.publicPagesChanged(quizId);
+    }
   }
 
   async upsertFromMultipart(
@@ -290,7 +300,7 @@ export class QuestionsService {
         : "unapproved";
 
     if (quesId) {
-      await this.prisma.db.$transaction(async (tx) => {
+      const delisted = await this.prisma.db.$transaction(async (tx) => {
         await tx.question.update({
           where: { id: quesId },
           data: {
@@ -303,6 +313,7 @@ export class QuestionsService {
             mediaType: mediaType || null,
             moderationStatus,
             reportCount: 0,
+            contentUpdatedAt: new Date(),
           },
         });
         await tx.option.deleteMany({ where: { questionId: quesId } });
@@ -314,14 +325,17 @@ export class QuestionsService {
           })),
         });
         await tx.questionReport.deleteMany({ where: { questionId: quesId } });
+        // A listed quiz goes back to review after any edit (ADR-016).
+        return this.listing.markContentChanged(tx, quizId);
       });
+      if (delisted) this.listing.publicPagesChanged(quizId);
       // Only now, and only the question's own stored media — never a URL
       // the client sent (`file_link`), which could name anyone's upload.
       if (existing?.media && existing.media !== fileLink) {
         await this.storage.remove(existing.media);
       }
     } else {
-      await this.prisma.db.$transaction(async (tx) => {
+      const delisted = await this.prisma.db.$transaction(async (tx) => {
         const count = await tx.question.count({ where: { quizId } });
         await tx.question.create({
           data: {
@@ -338,7 +352,9 @@ export class QuestionsService {
             createdById: user.userId,
           },
         });
+        return this.listing.markContentChanged(tx, quizId);
       });
+      if (delisted) this.listing.publicPagesChanged(quizId);
     }
   }
 

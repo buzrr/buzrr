@@ -1,5 +1,6 @@
 "use client";
 import clsx from "clsx";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import QuizCard from "./QuizCard";
@@ -114,6 +115,15 @@ export default function ClientBuzrrs({ quizzes }: { quizzes: QuizListItem[] }) {
       <EmptyState
         title="No quizzes yet"
         hint="Create one from scratch or let AI draft it for you."
+        action={
+          <Link
+            href="/admin/explore"
+            prefetch={false}
+            className="text-sm font-semibold text-lprimary dark:text-dprimary hover:underline"
+          >
+            Or host a community quiz in one click →
+          </Link>
+        }
       />
     );
   }

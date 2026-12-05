@@ -17,6 +17,15 @@ stats/history, health endpoint, Vercel Analytics.
 
 ## Recent architectural moves (still fresh, know they exist)
 
+- **Public quiz library** (2026-12-05, ADR-016): approved public quizzes are
+  browsable in Explore (`/admin/explore`, public `/explore`), likeable
+  (`QuizLike` + `Quiz.likeCount`) and hostable by anyone; superadmin quizzes
+  are pinned ("Official"); the landing page shows the top 4. Making a quiz
+  public now also submits it for admin review in the **Review Hub** (the
+  renamed Duel Portal, `/admin/moderation`); any content edit except a delete
+  unlists it until reapproved. Migration `20261205000001` needs
+  `migrate:deploy` and moves every already-public quiz into the review queue.
+
 - **Pro session report** (2026-10-30): "Download report" on the host's
   final leaderboard and in History builds a PDF in the browser (jsPDF) —
   a session summary page, then one page per player. The data comes from a
@@ -108,7 +117,7 @@ effects }` in `game-engine/core/`, unit-tested; `GameEngineService` is
    hand-mirrored web response types.
 5. **Only General Knowledge is playable out of the box.** The seed ships 20
    starter categories but only tags the starter pack; admins fill the rest
-   from the Duel Portal (`/admin/duel-portal`: Excel/CSV bulk upload per
+   from the Review Hub (`/admin/moderation/upload` — formerly the Duel Portal: Excel/CSV bulk upload per
    category, bulk approve/retag, category management). Tagging is
    admin-only — quiz authors can't set categories.
 6. **Dodo dashboard configuration lives outside the repo.** The Pro product,

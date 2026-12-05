@@ -1,5 +1,5 @@
-import CategoriesClient from "@/components/Admin/DuelPortal/CategoriesClient";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <CategoriesClient />;
+  redirect("/admin/moderation/categories");
 }

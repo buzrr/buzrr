@@ -64,7 +64,8 @@ export type GameResultWithEntries = GameResult & { entries: GameResultEntry[] };
 export type AdminLobbyPayload = {
   room: GameSession;
   players: Player[];
-  quiz: Quiz & { questions: (Question & { options: Option[] })[] };
+  /** Title only — the host may not own the quiz, so no answers here. */
+  quiz: { id: string; title: string };
   /** Host's room-size cap: their plan's limit, or a higher manual override. */
   maxPlayers: number;
   /** Host's plan — the lobby offers an upgrade when a Free room fills up. */

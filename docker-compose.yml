@@ -123,6 +123,8 @@ services:
       PORT: "3001"
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       WEB_ORIGIN: ${PUBLIC_WEB_URL:-http://localhost:3000}
+      # Refreshes cached public Explore pages after a listing change.
+      WEB_INTERNAL_URL: http://web:3000
       # Billing is a hosted-service feature; self-hosted means Pro limits.
       BILLING: "OFF"
       # Question images: local disk (the volume below) unless you choose

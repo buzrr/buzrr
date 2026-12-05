@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { LuChevronRight, LuPencil } from "react-icons/lu";
+import { LuChevronRight, LuExternalLink, LuPencil } from "react-icons/lu";
 import { toast } from "react-toastify";
 import HostQuizForm from "@/components/Admin/Quiz/HostQuizForm";
 import EditQuizModal from "@/components/Admin/Home/EditQuizModal";
@@ -10,6 +10,84 @@ import Switch from "@/components/ui/Switch";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { useUpdateQuizMutation } from "@/lib/modules/quizzes/hooks";
 import type { QuizDetail } from "@/lib/modules/quizzes/api";
+import type { QuizListingStatus } from "@buzrr/contract";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { useDebouncedToggle } from "@/hooks/useDebouncedToggle";
+import { useReapprovalGate } from "./ReapprovalGate";
+
+const LISTING_CHIP: Record<
+  QuizListingStatus,
+  { label: string; tone: BadgeTone }
+> = {
+  none: { label: "Private", tone: "neutral" },
+  pending: { label: "In review", tone: "warning" },
+  approved: { label: "Live in Explore", tone: "success" },
+  rejected: { label: "Changes requested", tone: "danger" },
+};
+
+/**
+ * Publish toggle, debounced: rapid flips send one PATCH with the final
+ * state. Publishing submits the quiz for Explore review (and its scored
+ * questions for duel review); the chip shows where it stands.
+ */
+function PublicToggle({ quiz }: { quiz: QuizDetail }) {
+  const updateQuiz = useUpdateQuizMutation();
+  const toggle = useDebouncedToggle({
+    serverValue: quiz.isPublic,
+    commit: async (isPublic) => {
+      const updated = await updateQuiz.mutateAsync({
+        quizId: quiz.id,
+        isPublic,
+      });
+      if (updated.listingStatus === "pending") {
+        toast.success(
+          "Submitted for review — it'll appear in Explore once approved.",
+        );
+      } else if (updated.listingStatus === "approved") {
+        toast.success("Live in Explore again.");
+      }
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err)),
+  });
+  const saving = toggle.value !== quiz.isPublic;
+  const chip = LISTING_CHIP[quiz.listingStatus];
+
+  return (
+    <div className="mt-3 mb-1 flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <Switch
+          aria-label="Make quiz public"
+          checked={toggle.value}
+          onCheckedChange={toggle.set}
+        />
+        <span className="text-sm font-semibold">Public</span>
+        <Badge tone={saving ? "neutral" : chip.tone}>
+          {saving ? "Saving…" : chip.label}
+        </Badge>
+        {!saving && quiz.listingStatus === "approved" && (
+          <Link
+            href={`/admin/explore/${quiz.id}`}
+            prefetch={false}
+            aria-label="View in Explore"
+            title="View in Explore"
+            className="text-off-dark dark:text-muted-dark hover:text-dark dark:hover:text-white"
+          >
+            <LuExternalLink size={14} />
+          </Link>
+        )}
+      </div>
+      <span className="text-xs max-w-[300px] text-off-dark dark:text-muted-dark">
+        Reviewed by our team, then listed in Explore so anyone can host it.
+        Scored questions are also reviewed for 1v1 duels.
+      </span>
+      {quiz.listingStatus === "rejected" && quiz.listingNote && (
+        <p className="text-xs rounded-lg px-2.5 py-1.5 bg-red-light/10 dark:bg-red-dark/10 text-red-light dark:text-red-dark">
+          Reviewer: {quiz.listingNote}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function formatSessionDate(createdAt: string | Date) {
   const d = typeof createdAt === "string" ? new Date(createdAt) : createdAt;
@@ -28,7 +106,7 @@ export function QuizInfoContent(props: {
 }) {
   const pastGames = props.quiz.gameResults ?? [];
   const questionCount = props.quiz._count?.questions ?? 0;
-  const updateQuiz = useUpdateQuizMutation();
+  const guard = useReapprovalGate();
   const showHostForm = props.showHostForm ?? true;
   const [editOpen, setEditOpen] = useState(false);
 
@@ -58,7 +136,7 @@ export function QuizInfoContent(props: {
             type="button"
             aria-label="Edit quiz title and description"
             title="Edit quiz"
-            onClick={() => setEditOpen(true)}
+            onClick={() => guard(() => setEditOpen(true))}
             className="shrink-0 mt-0.5 rounded-lg p-2 text-off-dark dark:text-muted-dark hover:text-dark dark:hover:text-white hover:bg-lprimary/10 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
             <LuPencil size={18} />
@@ -71,25 +149,7 @@ export function QuizInfoContent(props: {
           Total number of questions :{" "}
           <b className="font-extrabold">{questionCount}</b>
         </p>
-        <div className="flex items-center gap-2 mt-3 mb-1">
-          <Switch
-            aria-label="Make quiz public for duels"
-            checked={Boolean(props.quiz.isPublic)}
-            disabled={updateQuiz.isPending}
-            onCheckedChange={(checked) =>
-              updateQuiz.mutate(
-                { quizId: props.quiz.id, isPublic: checked },
-                {
-                  onError: (err) => toast.error(getApiErrorMessage(err)),
-                },
-              )
-            }
-          />
-          <span className="text-sm max-w-[250px]">
-            Public — scored questions are submitted for admin review before
-            appearing in 1v1 duels
-          </span>
-        </div>
+        <PublicToggle quiz={props.quiz} />
         {showHostForm && (
           <div className="w-full mt-[18px]">
             <HostQuizForm

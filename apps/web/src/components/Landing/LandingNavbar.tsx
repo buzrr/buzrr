@@ -8,6 +8,7 @@ import ThemeIconToggle from "./ThemeIconToggle";
 import { GITHUB_LINK } from "./links";
 
 const navLinks = [
+  { name: "Explore", href: "/explore" },
   { name: "Pricing", href: "/pricing" },
   { name: "Use cases", href: "/use-cases" },
   { name: "Alternatives", href: "/alternatives" },

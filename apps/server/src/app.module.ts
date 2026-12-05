@@ -11,6 +11,7 @@ import { GameSessionsModule } from "./modules/game-sessions/game-sessions.module
 import { HealthModule } from "./modules/health/health.module";
 import { ModerationModule } from "./modules/moderation/moderation.module";
 import { PlayersModule } from "./modules/players/players.module";
+import { PublicQuizzesModule } from "./modules/public-quizzes/public-quizzes.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { QuestionsModule } from "./modules/questions/questions.module";
 import { DuelModule } from "./modules/duel/duel.module";
@@ -32,6 +33,7 @@ import { RedisModule } from "./redis/redis.module";
     QuizzesModule,
     QuestionsModule,
     ModerationModule,
+    PublicQuizzesModule,
     CategoriesModule,
     AdminUsersModule,
     BillingModule,

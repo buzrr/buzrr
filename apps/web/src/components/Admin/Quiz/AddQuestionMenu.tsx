@@ -12,6 +12,7 @@ import {
   QuestionTypeIcon,
 } from "@/components/QuestionTypes";
 import { mutedText } from "@/components/Game/GameUI";
+import { useReapprovalGate } from "./ReapprovalGate";
 
 const SUBTITLES: Record<QuestionType, string> = {
   multiple_choice:
@@ -28,6 +29,7 @@ export default function AddQuestionMenu({ quizId }: { quizId: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [type, setType] = useState<QuestionType | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const guard = useReapprovalGate();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -78,7 +80,7 @@ export default function AddQuestionMenu({ quizId }: { quizId: string }) {
                 role="menuitem"
                 onClick={() => {
                   setMenuOpen(false);
-                  setType(t);
+                  guard(() => setType(t));
                 }}
                 className="flex items-center gap-3 rounded-xl p-3 text-left cursor-pointer hover:bg-lprimary/8 dark:hover:bg-white/5 focus-visible:bg-lprimary/8 outline-none"
               >

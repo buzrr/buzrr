@@ -81,8 +81,13 @@ export class GameSessionsService {
     user: AuthUser,
     dto: CreateRoomDto,
   ): Promise<{ id: string }> {
+    // Your own quiz, or any quiz approved for the Explore library.
     const quiz = await this.prisma.db.quiz.findFirst({
-      where: { id: dto.quizId, userId: user.userId },
+      where: {
+        id: dto.quizId,
+        OR: [{ userId: user.userId }, { listingStatus: "approved" }],
+      },
+      select: { id: true },
     });
     if (!quiz) {
       throw new NotFoundException("Unauthorized or quiz not found");
@@ -336,13 +341,11 @@ export class GameSessionsService {
       this.prisma.db.player.findMany({
         where: { gameId: roomId },
       }),
+      // Title only: the host may not own the quiz (an approved Explore quiz),
+      // so never ship answers or listing metadata before the game runs.
       this.prisma.db.quiz.findUnique({
         where: { id: room.quizId },
-        include: {
-          questions: {
-            include: { options: true },
-          },
-        },
+        select: { id: true, title: true },
       }),
       this.entitlements.maxPlayersFor(room.creatorId),
       this.entitlements.resolvePlan(room.creatorId),
@@ -372,6 +375,14 @@ export class GameSessionsService {
       where: { id: gameSessionId },
       include: {
         quiz: {
+          // Players see this: keep the listing review metadata out.
+          omit: {
+            listingNote: true,
+            listingReviewedById: true,
+            listingReviewedAt: true,
+            contentVersion: true,
+            approvedVersion: true,
+          },
           include: {
             questions: {
               include: {

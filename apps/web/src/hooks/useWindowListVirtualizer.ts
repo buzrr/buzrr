@@ -29,7 +29,7 @@ export function useWindowListVirtualizer({
   gap?: number;
   overscan?: number;
 }) {
-  const [list, listRef] = useState<HTMLDivElement | null>(null);
+  const [list, listRef] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
 
   useLayoutEffect(() => {
