@@ -15,6 +15,7 @@ import {
 import { PrismaService } from "../../prisma/prisma.service";
 import type { AuthUser } from "../../common/decorators/current-user.decorator";
 import { EntitlementsService } from "../billing/entitlements.service";
+import { QuizListingService } from "../public-quizzes/quiz-listing.service";
 import {
   isDuelEligible,
   QuestionDefinitionError,
@@ -83,6 +84,7 @@ export class QuizzesService {
     private readonly prisma: PrismaService,
     private readonly llm: TextGenerator,
     private readonly entitlements: EntitlementsService,
+    private readonly listing: QuizListingService,
   ) {}
 
   async create(
@@ -107,27 +109,45 @@ export class QuizzesService {
     quizId: string,
     dto: { title?: string; description?: string; isPublic?: boolean },
   ) {
+    const description =
+      dto.description !== undefined
+        ? dto.description.trim() || null
+        : undefined;
     const data = {
       ...(dto.title !== undefined ? { title: dto.title } : {}),
-      ...(dto.description !== undefined
-        ? { description: dto.description.trim() || null }
-        : {}),
+      ...(description !== undefined ? { description } : {}),
       ...(dto.isPublic !== undefined ? { isPublic: dto.isPublic } : {}),
     };
-
-    // Nothing to change: verify ownership and return the quiz as-is rather than
-    // running an empty transaction/update.
+    // Nothing to change: return the quiz as-is rather than running an empty
+    // transaction/update.
     if (Object.keys(data).length === 0) {
-      const existing = await this.prisma.db.quiz.findFirst({
+      const quiz = await this.prisma.db.quiz.findFirst({
         where: { id: quizId, userId: user.userId },
       });
-      if (!existing) {
-        throw new NotFoundException("Unauthorized or quiz not found");
-      }
-      return existing;
+      if (!quiz) throw new NotFoundException("Unauthorized or quiz not found");
+      return quiz;
     }
 
     const result = await this.prisma.db.$transaction(async (tx) => {
+      // Read under a row lock: the listing transition depends on the old
+      // isPublic/title/description, and two concurrent PATCHes (two tabs)
+      // must not both decide from the same stale row — that could leave a
+      // public quiz that was never queued for review.
+      const [existing] = await tx.$queryRaw<
+        { title: string; description: string | null; isPublic: boolean }[]
+      >`
+        SELECT "title", "description", "isPublic" FROM "Quiz"
+        WHERE "id" = ${quizId} AND "userId" = ${user.userId}
+        FOR UPDATE`;
+      if (!existing) return { count: 0, publicChanged: false };
+
+      const publishFlip =
+        dto.isPublic !== undefined && dto.isPublic !== existing.isPublic;
+      // Public text changed: an Explore listing needs re-review (ADR-016).
+      const contentChanged =
+        (dto.title !== undefined && dto.title !== existing.title) ||
+        (description !== undefined && description !== existing.description);
+
       const updated = await tx.quiz.updateMany({
         where: { id: quizId, userId: user.userId },
         data,
@@ -136,7 +156,7 @@ export class QuizzesService {
       // already-decided ones (pending/approved/unapproved) are left alone.
       // Review only feeds the duel pool, so questions duels can't play are
       // set aside as unapproved instead.
-      if (updated.count > 0 && dto.isPublic === true) {
+      if (dto.isPublic === true) {
         const drafts = await tx.question.findMany({
           where: { quizId, moderationStatus: "draft" },
           select: { id: true, type: true, config: true, options: true },
@@ -158,21 +178,37 @@ export class QuizzesService {
           data: { moderationStatus: "unapproved" },
         });
       }
-      return updated;
+      // Content first, so a republish in the same request sees the new version.
+      let publicChanged = false;
+      if (contentChanged) {
+        publicChanged = await this.listing.markContentChanged(tx, quizId);
+      }
+      if (publishFlip) {
+        publicChanged =
+          (await this.listing.onPublishToggled(tx, quizId, dto.isPublic!)) ||
+          publicChanged;
+      }
+      return { count: updated.count, publicChanged };
     });
 
     if (result.count === 0) {
       throw new NotFoundException("Unauthorized or quiz not found");
     }
+    if (result.publicChanged) this.listing.publicPagesChanged(quizId);
     return this.prisma.db.quiz.findUnique({ where: { id: quizId } });
   }
 
   async delete(user: AuthUser, quizId: string): Promise<void> {
-    const result = await this.prisma.db.quiz.deleteMany({
-      where: { id: quizId, userId: user.userId },
-    });
-    if (result.count === 0) {
+    const [deleted] = await this.prisma.db.$queryRaw<
+      { listingStatus: string }[]
+    >`
+      DELETE FROM "Quiz" WHERE "id" = ${quizId} AND "userId" = ${user.userId}
+      RETURNING "listingStatus"`;
+    if (!deleted) {
       throw new NotFoundException("Unauthorized or quiz not found");
+    }
+    if (deleted.listingStatus === "approved") {
+      this.listing.publicPagesChanged(quizId);
     }
   }
 
@@ -189,7 +225,13 @@ export class QuizzesService {
         take: params.limit + 1,
         ...(params.cursor ? { cursor: { id: params.cursor }, skip: 1 } : {}),
         include: {
-          _count: { select: { questions: true, gameResults: true } },
+          _count: {
+            select: {
+              questions: true,
+              // Only the owner's own plays: others may host a public quiz.
+              gameResults: { where: { hostId: user.userId } },
+            },
+          },
         },
       }),
       params.cursor
@@ -209,10 +251,13 @@ export class QuizzesService {
     const quiz = await this.prisma.db.quiz.findFirst({
       where: { id: quizId, userId: user.userId },
       include: {
+        // Others may host a public quiz; the owner sees only their own rooms.
         gameSessions: {
+          where: { creatorId: user.userId },
           orderBy: { createdAt: "desc" },
         },
         gameResults: {
+          where: { hostId: user.userId },
           orderBy: { endedAt: "desc" },
           take: 50,
         },

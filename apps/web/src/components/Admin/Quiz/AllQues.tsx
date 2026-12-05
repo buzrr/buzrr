@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { queryKeys } from "@/lib/modules/query-keys";
 import ConfirmationModal from "../ConfirmationModal";
+import { useReapprovalGate } from "./ReapprovalGate";
 import { useAppSelector } from "@/state/hooks";
 import { HideQuestions } from "@/state/hideQuestionsSlice";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -38,6 +39,11 @@ export default function AllQues(props: { quizId: string }) {
     return [...list].sort((a, b) => a.order - b.order);
   }, [data?.questions]);
 
+  const guard = useReapprovalGate();
+  const [editing, setEditing] = useState<{
+    question: QuestionRow;
+    index: number;
+  } | null>(null);
   const [delQuesModalOpen, setDelQuesModalOpen] = useState(false);
   const [delQuesId, setDelQuesId] = useState("");
 
@@ -199,21 +205,17 @@ export default function AllQues(props: { quizId: string }) {
                             >
                               Delete
                             </button>
-                            <BasicModal
-                              isEdit={true}
-                              wide
-                              btnTitle="Edit Question"
-                              subtitle={`Question ${index + 1} · changes apply the next time you host.`}
-                              btnStyle="text-sm font-semibold text-lprimary dark:text-dprimary hover:underline cursor-pointer"
+                            <button
+                              type="button"
+                              className="text-sm font-semibold text-lprimary dark:text-dprimary hover:underline cursor-pointer"
+                              onClick={() =>
+                                guard(() =>
+                                  setEditing({ question: ques, index }),
+                                )
+                              }
                             >
-                              {(close) => (
-                                <AddQuesForm
-                                  quizId={props.quizId}
-                                  question={ques}
-                                  onDone={close}
-                                />
-                              )}
-                            </BasicModal>
+                              Edit Question
+                            </button>
                             {ques.media && (
                               <ShowMedia
                                 media={ques.media}
@@ -259,6 +261,27 @@ export default function AllQues(props: { quizId: string }) {
         }}
         desc="Are you sure you want to delete this question?"
       />
+      <BasicModal
+        isEdit={true}
+        wide
+        btnTitle="Edit Question"
+        subtitle={
+          editing
+            ? `Question ${editing.index + 1} · changes apply the next time you host.`
+            : undefined
+        }
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+      >
+        {editing && (
+          <AddQuesForm
+            key={editing.question.id}
+            quizId={props.quizId}
+            question={editing.question}
+            onDone={() => setEditing(null)}
+          />
+        )}
+      </BasicModal>
     </>
   );
 }

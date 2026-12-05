@@ -184,7 +184,7 @@ export default function BulkUploadClient() {
           <p className="text-sm">
             No categories yet —{" "}
             <Link
-              href="/admin/duel-portal/categories"
+              href="/admin/moderation/categories"
               className="font-semibold text-lprimary dark:text-dprimary"
             >
               create one first
@@ -307,7 +307,7 @@ export default function BulkUploadClient() {
             Uploaded {upload.created} question{upload.created === 1 ? "" : "s"}.
           </span>
           <Link
-            href="/admin/duel-portal?status=pending"
+            href="/admin/moderation/questions?status=pending"
             className="font-semibold text-lprimary dark:text-dprimary"
           >
             Review pending questions →

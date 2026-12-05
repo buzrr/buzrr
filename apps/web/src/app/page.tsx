@@ -17,6 +17,8 @@ import LandingNavbar from "@/components/Landing/LandingNavbar";
 import LandingFooter from "@/components/Landing/LandingFooter";
 import HeroVisual from "@/components/Landing/HeroVisual";
 import LandingVideo from "@/components/Landing/LandingVideo";
+import TopQuizzes from "@/components/Landing/TopQuizzes";
+import { getTopPublicQuizzes } from "@/lib/public-quizzes";
 import { GITHUB_LINK } from "@/components/Landing/links";
 import { getGithubStats } from "@/lib/github-stats";
 import CountUp from "@/components/Landing/CountUp";
@@ -99,10 +101,15 @@ const buttonClass =
 const primaryButtonClass = `${buttonClass} bg-accent hover:bg-accent-deep text-white dark:bg-dprimary dark:hover:bg-off-white dark:text-dark`;
 const secondaryButtonClass = `${buttonClass} border border-dark/15 dark:border-white/20 text-dark dark:text-white hover:bg-dark/5 dark:hover:bg-white/10`;
 
+/** The landing shelf shows up to 4 and hides itself below 3. */
+const TOP_QUIZZES_SHOWN = 4;
+const TOP_QUIZZES_MIN = 3;
+
 export default async function Home() {
-  const [githubStats, platformStats] = await Promise.all([
+  const [githubStats, platformStats, topQuizzes] = await Promise.all([
     getGithubStats(),
     getPlatformStats(),
+    getTopPublicQuizzes(TOP_QUIZZES_SHOWN).catch(() => []),
   ]);
   const quizzesPlayed = formatRoundedStat(platformStats.quizzesPlayed);
   const playersJoined = formatRoundedStat(platformStats.playersJoined);
@@ -121,7 +128,7 @@ export default async function Home() {
       value: roundDownStat(platformStats.questionsAnswered),
       // Questions × players over finished games — not answers given, since
       // unanswered questions are included.
-      label: "Questions played",
+      label: "Questions answered",
     },
     { value: roundDownStat(githubStats.stars), label: "GitHub stars" },
   ].filter(
@@ -142,7 +149,9 @@ export default async function Home() {
           webPageSchema({
             path: "/",
             title: DEFAULT_TITLE,
-            description: SITE_DESCRIPTION,
+            // Longer than the meta description on purpose: carries the
+            // "What is Buzrr?" definition that is no longer shown on the page.
+            description: WHAT_IS_BUZRR,
           }),
         ]}
       />
@@ -209,6 +218,15 @@ export default async function Home() {
           </p>
         </section>
 
+        {/* Official (superadmin) quizzes first, then most liked */}
+        {topQuizzes.length >= TOP_QUIZZES_MIN && (
+          <TopQuizzes
+            quizzes={topQuizzes}
+            sectionClass={sectionClass}
+            headingClass={headingClass}
+          />
+        )}
+
         {/* Features */}
         <section className={sectionClass}>
           <h2 className={headingClass}>Everything you need</h2>
@@ -228,17 +246,6 @@ export default async function Home() {
               </div>
             ))}
           </div>
-        </section>
-
-        {/* What is Buzrr + where it fits (internal links to the SEO pages) */}
-        <section className={sectionClass}>
-          <div className="grid lg:grid-cols-[1fr_2fr] gap-6 lg:gap-12">
-            <h2 className={headingClass}>What is Buzrr?</h2>
-            <p className="text-lg text-dark/80 dark:text-off-white leading-relaxed">
-              {WHAT_IS_BUZRR}
-            </p>
-          </div>
-          <LandingVideo />
         </section>
 
         <section className={sectionClass}>
@@ -285,6 +292,10 @@ export default async function Home() {
             ))}
           </ul>
         </section>
+
+        {/* The "What is Buzrr?" definition is not shown on the page; it is
+            the WebPage description in the JSON-LD above. */}
+        <LandingVideo />
 
         {/* Buzrr in numbers */}
         {statTiles.length > 0 && (

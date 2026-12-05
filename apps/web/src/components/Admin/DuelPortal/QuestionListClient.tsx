@@ -317,7 +317,7 @@ function StatusTabs({ status }: { status: ModerationListStatus }) {
           <Link
             key={tab.status}
             aria-current={active ? "page" : undefined}
-            href={`/admin/duel-portal?status=${tab.status}`}
+            href={`/admin/moderation/questions?status=${tab.status}`}
             className={clsx(
               "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
               active

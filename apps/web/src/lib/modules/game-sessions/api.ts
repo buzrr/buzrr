@@ -1,13 +1,6 @@
 import type { GameSettings, SessionReport } from "@buzrr/contract";
 import type { AxiosInstance } from "axios";
-import type {
-  GameSession,
-  Option,
-  Player,
-  Question,
-  Quiz,
-  User,
-} from "@/types/db";
+import type { GameSession, Player, Quiz, User } from "@/types/db";
 import {
   createPlayerAuthedApiClient,
   getAuthApiClient,
@@ -64,7 +57,8 @@ export type GameResultWithEntries = GameResult & { entries: GameResultEntry[] };
 export type AdminLobbyPayload = {
   room: GameSession;
   players: Player[];
-  quiz: Quiz & { questions: (Question & { options: Option[] })[] };
+  /** Title only — the host may not own the quiz, so no answers here. */
+  quiz: { id: string; title: string };
   /** Host's room-size cap: their plan's limit, or a higher manual override. */
   maxPlayers: number;
   /** Host's plan — the lobby offers an upgrade when a Free room fills up. */
@@ -138,11 +132,7 @@ export async function getResultReport(client: AxiosInstance, resultId: string) {
 }
 
 export type PlayerPlayGame = GameSession & {
-  quiz: Quiz & {
-    questions: (Question & {
-      options: Pick<Option, "id" | "title">[];
-    })[];
-  };
+  quiz: Pick<Quiz, "id" | "title">;
   creator: Pick<User, "name" | "image">;
 };
 

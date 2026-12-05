@@ -1,4 +1,8 @@
-import type { ModerationListStatus } from "@buzrr/contract";
+import type {
+  ModerationListStatus,
+  PublicQuizSort,
+  QuizReviewStatus,
+} from "@buzrr/contract";
 
 export const queryKeys = {
   questions: (quizId: string) => ["questions", quizId] as const,
@@ -38,6 +42,22 @@ export const queryKeys = {
     queue: (status: ModerationListStatus) =>
       ["moderation", "queue", status] as const,
     counts: ["moderation", "counts"] as const,
+    quizzes: (status: QuizReviewStatus, q: string) =>
+      ["moderation", "quizzes", status, q] as const,
+    quiz: (quizId: string) => ["moderation", "quiz", quizId] as const,
+    quizQuestions: (quizId: string) =>
+      ["moderation", "quiz", quizId, "questions"] as const,
+  },
+  publicQuizzes: {
+    all: ["publicQuizzes"] as const,
+    lists: ["publicQuizzes", "list"] as const,
+    list: (sort: PublicQuizSort, q: string) =>
+      ["publicQuizzes", "list", sort, q] as const,
+    preview: (quizId: string) => ["publicQuizzes", "preview", quizId] as const,
+    questions: (quizId: string) =>
+      ["publicQuizzes", "questions", quizId] as const,
+    liked: (viewerId: string, ids: string) =>
+      ["publicQuizzes", "liked", viewerId, ids] as const,
   },
   categories: {
     all: ["categories"] as const,

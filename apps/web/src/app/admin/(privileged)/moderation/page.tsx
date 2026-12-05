@@ -1,6 +1,14 @@
-import { redirect } from "next/navigation";
+import { quizReviewStatusSchema } from "@buzrr/contract";
+import QuizReviewClient from "@/components/Admin/ReviewHub/QuizReviewClient";
 
-/** The old "Question Review" page now lives in the Duel Portal. */
-export default function Page() {
-  redirect("/admin/duel-portal");
+/** Review Hub default tab: quizzes waiting to be listed in Explore. */
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const parsed = quizReviewStatusSchema.safeParse(status);
+  const current = parsed.success ? parsed.data : "pending";
+  return <QuizReviewClient key={current} status={current} />;
 }

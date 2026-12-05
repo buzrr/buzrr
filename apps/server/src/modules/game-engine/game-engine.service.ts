@@ -425,6 +425,18 @@ export class GameEngineService
       this.logger.error(`Cannot start ${gameCode}: no session`);
       return;
     }
+    // Someone else's quiz plays only while it is listed: an edit since the
+    // room opened sends it back to review, and unreviewed content must not
+    // reach this host's players. The owner may always play their own.
+    if (
+      session.creatorId !== session.quiz.userId &&
+      session.quiz.listingStatus !== "approved"
+    ) {
+      this.logger.warn(
+        `Cannot start ${gameCode}: quiz ${session.quizId} is no longer listed`,
+      );
+      return;
+    }
 
     // A row whose type this build doesn't know (or whose content no longer
     // passes its type's checks) is skipped, not allowed to sink the game.
@@ -1337,7 +1349,19 @@ export class GameEngineService
       return { resultId: result.id };
     } catch (err) {
       // Quiz/host/category may have been deleted mid-game; keep the result
-      // anyway.
+      // anyway. Most often only the quiz is gone (its owner deleted a public
+      // quiz someone else is hosting), so try to keep the host's history.
+      if (meta.hostId && meta.quizId) {
+        try {
+          const result = await this.prisma.db.gameResult.create({
+            data: { ...data(null, meta.hostId), categoryId: null },
+            select: { id: true },
+          });
+          return { resultId: result.id };
+        } catch {
+          // fall through to the fully detached result
+        }
+      }
       try {
         const result = await this.prisma.db.gameResult.create({
           data: { ...data(null, null), categoryId: null },

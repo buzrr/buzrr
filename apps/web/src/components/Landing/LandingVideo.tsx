@@ -11,7 +11,7 @@ export default function LandingVideo() {
   if (!src) return null;
 
   return (
-    <section className="mt-16 sm:mt-24">
+    <section className="py-16 sm:py-24 border-t border-card-light dark:border-card-dark">
       <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-dark dark:text-white">
         See Buzrr in action
       </h2>

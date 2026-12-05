@@ -6,6 +6,7 @@
  */
 const EXACT = new Set(["/", "/pricing", "/support", "/docs"]);
 const PREFIXES = [
+  "/explore",
   "/alternatives",
   "/compare/",
   "/use-cases",

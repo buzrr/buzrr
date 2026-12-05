@@ -15,14 +15,7 @@ import { usePlayerSocket } from "@/hooks/usePlayerSocket";
 import { playersApi } from "@/lib/modules/players/api";
 
 interface GameSessionWithQuiz extends GameSession {
-  quiz: {
-    title?: string;
-    questions: {
-      id: string;
-      title?: string;
-      options?: { id: string; title: string }[];
-    }[];
-  };
+  quiz: { title?: string };
   creator?: { name?: string | null; image?: string | null };
 }
 

@@ -8,11 +8,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LuBookText,
+  LuCompass,
   LuCrown,
   LuHistory,
   LuLogOut,
   LuSettings,
-  LuSwords,
+  LuShieldCheck,
   LuSparkles,
   LuUserCog,
 } from "react-icons/lu";
@@ -22,9 +23,11 @@ import { useCurrentRole } from "@/components/SessionProvider";
 import { LICENSE_LINK } from "@/components/Landing/links";
 import { isAiConfigured } from "@/lib/api/ai-client";
 import SignOutButton from "./SignOutButton";
+import ReviewHubNavBadge from "./ReviewHub/ReviewHubNavBadge";
 
 const NavLinks = [
   { href: "/admin", label: "Quizzes", icon: LuBookText },
+  { href: "/admin/explore", label: "Explore", icon: LuCompass },
   { href: "/admin/history", label: "History", icon: LuHistory },
   { href: "/admin/billing", label: "Plan & Billing", icon: LuCrown },
   { href: "/admin/settings", label: "Settings", icon: LuSettings },
@@ -54,9 +57,10 @@ export default function Navbar() {
     ...(role === "admin" || role === "superadmin"
       ? [
           {
-            href: "/admin/duel-portal",
-            label: "Duel Portal",
-            icon: LuSwords,
+            href: "/admin/moderation",
+            label: "Review Hub",
+            icon: LuShieldCheck,
+            badge: <ReviewHubNavBadge />,
           },
         ]
       : []),
@@ -127,6 +131,7 @@ export default function Navbar() {
               >
                 <link.icon size={18} className="shrink-0" />
                 {link.label}
+                {"badge" in link ? link.badge : null}
               </Link>
             ))}
           </div>

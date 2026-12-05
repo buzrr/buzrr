@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -81,11 +82,20 @@ export class GameSessionsService {
     user: AuthUser,
     dto: CreateRoomDto,
   ): Promise<{ id: string }> {
+    // Your own quiz, or any quiz approved for the Explore library.
     const quiz = await this.prisma.db.quiz.findFirst({
-      where: { id: dto.quizId, userId: user.userId },
+      where: {
+        id: dto.quizId,
+        OR: [{ userId: user.userId }, { listingStatus: "approved" }],
+      },
+      select: { _count: { select: { questions: true } } },
     });
     if (!quiz) {
       throw new NotFoundException("Unauthorized or quiz not found");
+    }
+    // A room with nothing to play could never start.
+    if (quiz._count.questions === 0) {
+      throw new BadRequestException("This quiz has no questions yet.");
     }
     const maxAttempts = 5;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -336,13 +346,11 @@ export class GameSessionsService {
       this.prisma.db.player.findMany({
         where: { gameId: roomId },
       }),
+      // Title only: the host may not own the quiz (an approved Explore quiz),
+      // so never ship answers or listing metadata before the game runs.
       this.prisma.db.quiz.findUnique({
         where: { id: room.quizId },
-        include: {
-          questions: {
-            include: { options: true },
-          },
-        },
+        select: { id: true, title: true },
       }),
       this.entitlements.maxPlayersFor(room.creatorId),
       this.entitlements.resolvePlan(room.creatorId),
@@ -371,17 +379,10 @@ export class GameSessionsService {
     return this.prisma.db.gameSession.findUnique({
       where: { id: gameSessionId },
       include: {
-        quiz: {
-          include: {
-            questions: {
-              include: {
-                options: {
-                  select: { id: true, title: true },
-                },
-              },
-            },
-          },
-        },
+        // Players get the title only: questions arrive over the socket, one
+        // at a time and through their type's public projection, so nothing
+        // here (options, answer keys in `config`, review metadata) leaks.
+        quiz: { select: { id: true, title: true } },
         creator: {
           select: { name: true, image: true },
         },

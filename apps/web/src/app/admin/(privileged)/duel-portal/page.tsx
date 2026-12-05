@@ -1,14 +1,13 @@
-import { moderationListStatusSchema } from "@buzrr/contract";
-import QuestionListClient from "@/components/Admin/DuelPortal/QuestionListClient";
+import { redirect } from "next/navigation";
 
+/** The Duel Portal is now the Review Hub's "Duel questions" tab. */
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
   const { status } = await searchParams;
-  const parsed = moderationListStatusSchema.safeParse(status);
-  const current = parsed.success ? parsed.data : "pending";
-  // Keyed by tab, so switching tabs starts with an empty selection.
-  return <QuestionListClient key={current} status={current} />;
+  redirect(
+    `/admin/moderation/questions${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+  );
 }

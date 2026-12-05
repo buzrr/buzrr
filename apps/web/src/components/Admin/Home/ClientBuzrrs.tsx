@@ -1,9 +1,11 @@
 "use client";
 import clsx from "clsx";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import QuizCard from "./QuizCard";
 import EditQuizModal from "./EditQuizModal";
+import { useReapprovalPrompt } from "@/components/Admin/Quiz/ReapprovalGate";
 import ConfirmationModal from "../ConfirmationModal";
 import { EmptyState } from "@/components/ui/Card";
 import { useAppSelector } from "@/state/hooks";
@@ -96,6 +98,9 @@ export default function ClientBuzrrs({ quizzes }: { quizzes: QuizListItem[] }) {
   const [delModalOpen, setDelModalOpen] = useState(false);
   const [quizId, setQuizId] = useState("");
   const [editQuiz, setEditQuiz] = useState<QuizListItem | null>(null);
+  // Same once-per-session notice as the quiz page: editing a public quiz's
+  // title or description sends it back to review.
+  const reapproval = useReapprovalPrompt();
 
   function deleteQuiz(id: string) {
     deleteQuizMutation.mutate(id, {
@@ -114,6 +119,15 @@ export default function ClientBuzrrs({ quizzes }: { quizzes: QuizListItem[] }) {
       <EmptyState
         title="No quizzes yet"
         hint="Create one from scratch or let AI draft it for you."
+        action={
+          <Link
+            href="/admin/explore"
+            prefetch={false}
+            className="text-sm font-semibold text-lprimary dark:text-dprimary hover:underline"
+          >
+            Or host a community quiz in one click →
+          </Link>
+        }
       />
     );
   }
@@ -125,7 +139,9 @@ export default function ClientBuzrrs({ quizzes }: { quizzes: QuizListItem[] }) {
         quizzes={quizzes}
         view={view}
         isMd={isMd}
-        onEdit={setEditQuiz}
+        onEdit={(quiz) =>
+          reapproval.guard(quiz.id, quiz.listingStatus, () => setEditQuiz(quiz))
+        }
         onDelete={(quiz) => {
           setQuizId(quiz.id);
           setDelModalOpen(true);
@@ -146,6 +162,7 @@ export default function ClientBuzrrs({ quizzes }: { quizzes: QuizListItem[] }) {
           if (!open) setEditQuiz(null);
         }}
       />
+      {reapproval.modal}
     </>
   );
 }

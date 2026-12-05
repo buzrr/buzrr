@@ -133,6 +133,8 @@ export const moderationCountsSchema = z.object({
   pending: z.number().int(),
   approved: z.number().int(),
   unapproved: z.number().int(),
+  /** Quizzes waiting for Explore review (Review Hub "Quizzes" tab). */
+  quizzesPending: z.number().int(),
 });
 
 // ---------------------------------------------------------------------------

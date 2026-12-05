@@ -84,20 +84,32 @@ export class ModerationService {
     };
   }
 
-  /** Question count per moderation tab. */
+  /** Question count per moderation tab, plus the quiz review queue. */
   async counts(): Promise<ModerationCounts> {
-    const groups = await this.prisma.db.question.groupBy({
-      by: ["moderationStatus"],
-      where: {
-        moderationStatus: { in: ["pending", "approved", "unapproved"] },
-      },
-      _count: { _all: true },
-    });
-    const counts: ModerationCounts = { pending: 0, approved: 0, unapproved: 0 };
+    const [groups, quizzesPending] = await Promise.all([
+      this.prisma.db.question.groupBy({
+        by: ["moderationStatus"],
+        where: {
+          moderationStatus: { in: ["pending", "approved", "unapproved"] },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.db.quiz.count({ where: { listingStatus: "pending" } }),
+    ]);
+    const counts: ModerationCounts = {
+      pending: 0,
+      approved: 0,
+      unapproved: 0,
+      quizzesPending,
+    };
     for (const group of groups) {
-      if (group.moderationStatus in counts) {
-        counts[group.moderationStatus as keyof ModerationCounts] =
-          group._count._all;
+      const status = group.moderationStatus;
+      if (
+        status === "pending" ||
+        status === "approved" ||
+        status === "unapproved"
+      ) {
+        counts[status] = group._count._all;
       }
     }
     return counts;

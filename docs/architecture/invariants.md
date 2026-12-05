@@ -232,3 +232,16 @@ the docs, and write an ADR.
     images.** The `local` and `s3` drivers check magic bytes and refuse
     everything else (SVG/HTML could carry script on an origin we control);
     never trust the client's Content-Type or filename.
+
+## Public quiz library
+
+46. **[explicit] Only `approved` quizzes are public, and only
+    `QuizListingService` changes `listingStatus`.** Explore, previews, likes
+    and hosting someone else's quiz all check `listingStatus = 'approved'`;
+    any content edit except a delete/reorder must call `markContentChanged`
+    in the same transaction, and admin approval must stay conditional on the
+    reviewed `contentVersion`. ([ADR-016](../adr/016-public-quiz-library.md))
+47. **[explicit] Hosting is not owner-only; reading a quiz's history is.**
+    `createRoom` accepts any approved quiz, so per-quiz sessions/results
+    shown to an owner must be filtered by `creatorId`/`hostId`, and nothing a
+    host receives before the game may include the quiz's answers.

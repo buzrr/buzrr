@@ -7,22 +7,24 @@ setup exists (see [infrastructure.md](infrastructure.md#vinext)).
 
 ## Route map (`src/app/`)
 
-| Route group                                                                                                                                      | Audience                  | Gate                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------- |
-| `/` landing, `/pricing`, `/docs`, `/support`                                                                                                     | public                    | —                                                             |
-| `/auth/login`                                                                                                                                    | public                    | —                                                             |
-| `(marketing)` — `/alternatives[/*]`, `/compare/*`, `/use-cases[/*]`, `/open-source-quiz-platform`, `/self-hosted-quiz`                           | public (SEO)              | — (static, SSG)                                               |
-| `/admin/(mains)` — quiz list, history, profile, settings                                                                                         | host (account)            | session in `admin/layout.tsx` (+ role via `SessionProvider`)  |
-| `/admin/(quiz)/quiz/*` — quiz detail/create, post-game leaderboard                                                                               | host                      | same                                                          |
-| `/admin/(gameplay)/play/[roomId]` (lobby) & `/game/[roomId]` (live host screen)                                                                  | host                      | session per page                                              |
-| `/admin/(mains)/ai`, `/admin/ai/[spaceId]` — AI Knowledge Spaces                                                                                 | host (account)            | same; nav entry hidden unless `NEXT_PUBLIC_AI_API_URL` is set |
-| `/admin/(privileged)/duel-portal` (+ `/upload`, `/categories`) — duel questions by status, bulk upload, categories; `/moderation` redirects here | admin+superadmin          | role re-check in `(privileged)/layout.tsx`                    |
-| `/admin/(privileged)/superadmin/admins`                                                                                                          | superadmin                | nested layout re-check                                        |
-| `/player`, `/player/joinRoom/[playerId]`, `/player/play/[playerId]`                                                                              | anonymous guests          | none (player identity in localStorage)                        |
-| `/join/[gameCode]`                                                                                                                               | guests via shared link/QR | none                                                          |
-| `/duel`, `/duel/game/[gameCode]`, `/duel/invite/[code]`, `/duel/profile`                                                                         | account                   | per-page `requireDuelSession`                                 |
-| `/billing/checkout` (pay page), `/billing/success` (Dodo `return_url`)                                                                           | account                   | per-page `requireBillingSession(callbackURL)`                 |
-| `/admin/(mains)/billing` — plan, usage, portal                                                                                                   | host (account)            | session in `admin/layout.tsx`                                 |
+| Route group                                                                                                                                                                                                    | Audience                  | Gate                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------- |
+| `/` landing, `/pricing`, `/docs`, `/support`                                                                                                                                                                   | public                    | —                                                             |
+| `/auth/login`                                                                                                                                                                                                  | public                    | —                                                             |
+| `(marketing)` — `/alternatives[/*]`, `/compare/*`, `/use-cases[/*]`, `/open-source-quiz-platform`, `/self-hosted-quiz`                                                                                         | public (SEO)              | — (static, SSG)                                               |
+| `/admin/(mains)` — quiz list, history, profile, settings                                                                                                                                                       | host (account)            | session in `admin/layout.tsx` (+ role via `SessionProvider`)  |
+| `/admin/(quiz)/quiz/*` — quiz detail/create, post-game leaderboard                                                                                                                                             | host                      | same                                                          |
+| `/admin/(gameplay)/play/[roomId]` (lobby) & `/game/[roomId]` (live host screen)                                                                                                                                | host                      | session per page                                              |
+| `/admin/(mains)/ai`, `/admin/ai/[spaceId]` — AI Knowledge Spaces                                                                                                                                               | host (account)            | same; nav entry hidden unless `NEXT_PUBLIC_AI_API_URL` is set |
+| `/explore`, `/explore/[quizId]` — public quiz library + preview (server-rendered from `lib/public-quizzes.ts`, then React Query)                                                                               | public (SEO)              | —                                                             |
+| `/admin/(mains)/explore[/quizId]` — same library inside the shell; `?host=1` opens the host modal (the sign-in return target of "Host")                                                                        | host (account)            | session in `admin/layout.tsx`                                 |
+| `/admin/(privileged)/moderation` — **Review Hub**: Quizzes (Explore listing queue, default tab) · `/questions` (duel questions by status) · `/upload` · `/categories`; old `/duel-portal/*` URLs redirect here | admin+superadmin          | role re-check in `(privileged)/layout.tsx`                    |
+| `/admin/(privileged)/superadmin/admins`                                                                                                                                                                        | superadmin                | nested layout re-check                                        |
+| `/player`, `/player/joinRoom/[playerId]`, `/player/play/[playerId]`                                                                                                                                            | anonymous guests          | none (player identity in localStorage)                        |
+| `/join/[gameCode]`                                                                                                                                                                                             | guests via shared link/QR | none                                                          |
+| `/duel`, `/duel/game/[gameCode]`, `/duel/invite/[code]`, `/duel/profile`                                                                                                                                       | account                   | per-page `requireDuelSession`                                 |
+| `/billing/checkout` (pay page), `/billing/success` (Dodo `return_url`)                                                                                                                                         | account                   | per-page `requireBillingSession(callbackURL)`                 |
+| `/admin/(mains)/billing` — plan, usage, portal                                                                                                                                                                 | host (account)            | session in `admin/layout.tsx`                                 |
 
 Server components handle session/role gating and param unwrapping; nearly all
 real UI is in `"use client"` components under `src/components/` (`Admin/`,
@@ -197,18 +199,51 @@ disconnect`), emits `request-sync` on connect as a safety net and when the
   rehydration). A new public page that should be crawlable must be added
   there; app routes must not be.
 
+## Debounced toggles and the reapproval notice
+
+- Likes and the quiz page's Public switch use `useDebouncedToggle`
+  (`hooks/`), a React wrapper over the framework-free `DebouncedCommit`
+  (`lib/debounced-commit.ts`, unit-tested): optimistic, 400 ms, only the
+  final value is sent and only if it differs from the last confirmed one,
+  one request in flight, revert + toast on failure, flush on unmount. The
+  like API sets state (`PUT`/`DELETE`), never toggles, which is what makes
+  this safe.
+- Content-edit entry points on the quiz page (add question, edit question,
+  edit title/description) go through `useReapprovalGate()`
+  (`Admin/Quiz/ReapprovalGate.tsx`): for a quiz in or through review it first
+  explains the edit sends the quiz back for review — once per quiz per
+  browser session (`sessionStorage`). Deleting a question isn't gated.
+- Server-rendered pages must read the session with `useAuthSession()`, not
+  `authClient.useSession()`: better-auth's hook imports its own React and
+  throws during SSR.
+
 ## Direct DB access from web — the exception, not the rule
 
 Only two `server-only` modules touch Prisma directly: `lib/auth.ts` (Better
 Auth adapter, plus a read-only `subscriptions` check in `deleteUser.beforeDelete`) and `lib/get-current-role.ts` (role for layout gates). (The
 third `server-only` module, `lib/github-stats.ts`, calls the GitHub REST API
-for landing-page stats, 1h revalidate — no DB.) Everything else must go
+for landing-page stats, 1h revalidate — no DB.) `lib/platform-stats.ts` and
+`lib/public-quizzes.ts` are read-only, cached (`unstable_cache`) landing/SEO
+reads; the latter mirrors `public-quizzes.service.ts` (same contract shapes and
+cursor; the preview's first question page is SSR'd as `initialData`; every
+cache is tagged `public-quizzes`, expired by the API's signed ping to
+`app/api/revalidate/public-quizzes/route.ts`, which also revalidates `/`,
+`/explore`, `/explore/[id]` and the sitemap), so keep
+the two in step. Everything else must go
 through the Nest API. Client components
 import Prisma **types** only via `src/types/db.ts` (type-only re-export, keeps
 the Prisma runtime out of the client bundle).
 
 ## Gotchas
 
+- Long lists are cursor-paged **and** virtualized: page-scrolling lists use
+  `hooks/useWindowListVirtualizer.ts` (+ `useLoadMoreOnScroll` sentinel) —
+  duel history, quizzes, Explore, the Review Hub quiz queue, a public quiz's
+  question titles; a list inside a modal (Review Hub quiz questions) uses
+  `useVirtualizer` on its own scroll box and fetches the next page when the
+  last row renders. Rows are absolutely positioned with `top`, not
+  `transform`. Quiz/review detail endpoints never embed all questions — use
+  the `/:id/questions` pages.
 - `next.config.ts`: `output: "standalone"` (the self-host image runs
   `apps/web/server.js` from it), `serverExternalPackages` for
   prisma/pg/better-auth, `transpilePackages: ["@buzrr/prisma",
