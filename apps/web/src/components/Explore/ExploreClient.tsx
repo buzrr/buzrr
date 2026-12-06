@@ -158,8 +158,9 @@ export default function ExploreClient(props: {
     // After a failed page, wait for the retry button rather than looping.
     hasMore: Boolean(query.hasNextPage) && !query.isFetchNextPageError,
     // Any fetch, not only a next page: page 2 waits for the mount refresh
-    // of the server-rendered first page (fetchNextPage would cancel it).
-    loading: query.isFetching,
+    // of the server-rendered first page (fetchNextPage would cancel it),
+    // including while that refresh is paused offline.
+    loading: query.fetchStatus !== "idle",
     loadMore: () => void query.fetchNextPage(),
   });
 
