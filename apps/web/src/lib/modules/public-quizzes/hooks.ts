@@ -38,12 +38,16 @@ export function usePublicQuizzesInfiniteQuery(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     // Server-rendered first page for the default view (public /explore).
+    // It comes from a cache that likes don't refresh (up to 5 min old), so
+    // mark it stale at once: shown immediately, then refetched with live
+    // counts — otherwise a viewer's own like shows as active with the old count.
     ...(initialPage
       ? {
           initialData: {
             pages: [initialPage],
             pageParams: [undefined],
           } satisfies InfiniteData<PublicQuizPage, string | undefined>,
+          initialDataUpdatedAt: 0,
         }
       : {}),
     staleTime: 60_000,
@@ -58,6 +62,8 @@ export function usePublicQuizQuery(
     queryKey: queryKeys.publicQuizzes.preview(quizId),
     queryFn: () => publicQuizzesApi.get(quizId),
     initialData,
+    // Server-rendered from a cache likes don't refresh: refetch on mount.
+    initialDataUpdatedAt: 0,
     staleTime: 60_000,
   });
 }
