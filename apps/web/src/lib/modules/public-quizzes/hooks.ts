@@ -38,12 +38,16 @@ export function usePublicQuizzesInfiniteQuery(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     // Server-rendered first page for the default view (public /explore).
+    // It comes from a cache that likes don't refresh (up to 5 min old), so
+    // mark it stale at once: shown immediately, then refetched with live
+    // counts — otherwise a viewer's own like shows as active with the old count.
     ...(initialPage
       ? {
           initialData: {
             pages: [initialPage],
             pageParams: [undefined],
           } satisfies InfiniteData<PublicQuizPage, string | undefined>,
+          initialDataUpdatedAt: 0,
         }
       : {}),
     staleTime: 60_000,
@@ -58,6 +62,8 @@ export function usePublicQuizQuery(
     queryKey: queryKeys.publicQuizzes.preview(quizId),
     queryFn: () => publicQuizzesApi.get(quizId),
     initialData,
+    // Server-rendered from a cache likes don't refresh: refetch on mount.
+    initialDataUpdatedAt: 0,
     staleTime: 60_000,
   });
 }
@@ -147,8 +153,15 @@ export function useCommitLike() {
         });
         throw err;
       }
+      // A list/preview GET already in flight may have read the old count and
+      // would land after this write: cancel it, apply the answer, then refetch.
+      const lists = { queryKey: queryKeys.publicQuizzes.lists };
+      const preview = { queryKey: queryKeys.publicQuizzes.preview(quizId) };
+      const filters: { queryKey: readonly unknown[] }[] = [lists, preview];
+      const stale = filters.filter((f) => queryClient.isFetching(f) > 0);
+      await Promise.all(stale.map((f) => queryClient.cancelQueries(f)));
       queryClient.setQueriesData<InfiniteData<PublicQuizPage>>(
-        { queryKey: queryKeys.publicQuizzes.lists },
+        lists,
         (data) =>
           data && {
             ...data,
@@ -163,7 +176,7 @@ export function useCommitLike() {
           },
       );
       queryClient.setQueryData<PublicQuizPreview>(
-        queryKeys.publicQuizzes.preview(quizId),
+        preview.queryKey,
         (data) => data && { ...data, likeCount: state.likeCount },
       );
       queryClient.setQueriesData<LikedIds>(
@@ -174,6 +187,7 @@ export function useCommitLike() {
           return { ids: state.liked ? [...without, quizId] : without };
         },
       );
+      for (const f of stale) void queryClient.invalidateQueries(f);
       return state;
     },
     [queryClient],
