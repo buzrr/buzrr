@@ -127,6 +127,9 @@ services:
       # resource they're issued for. Must match the web service's.
       BETTER_AUTH_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
       MCP_RESOURCE_URL: ${PUBLIC_API_URL:-http://localhost:3001}/api/mcp
+      # Token-signing keys, fetched from the web container directly
+      # (BETTER_AUTH_URL above is the public issuer, not reachable from here).
+      MCP_JWKS_URL: ${MCP_JWKS_URL:-http://web:3000/api/auth/jwks}
       # Refreshes cached public Explore pages after a listing change.
       WEB_INTERNAL_URL: http://web:3000
       # Billing is a hosted-service feature; self-hosted means Pro limits.

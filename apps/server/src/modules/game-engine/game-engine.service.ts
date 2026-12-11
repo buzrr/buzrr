@@ -404,9 +404,10 @@ export class GameEngineService
 
   // -- host intents ------------------------------------------------------------
 
-  async startGame(gameCode: string): Promise<void> {
+  /** Starts a game in its lobby. False when it can't (or already did). */
+  async startGame(gameCode: string): Promise<boolean> {
     const state = await this.store.loadState(gameCode, PARTS_FOR.start);
-    if (!state || state.meta.phase !== "lobby") return;
+    if (!state || state.meta.phase !== "lobby") return false;
 
     const session = await this.prisma.db.gameSession.findUnique({
       where: { gameCode },
@@ -423,7 +424,7 @@ export class GameEngineService
     });
     if (!session) {
       this.logger.error(`Cannot start ${gameCode}: no session`);
-      return;
+      return false;
     }
     // Someone else's quiz plays only while it is listed: an edit since the
     // room opened sends it back to review, and unreviewed content must not
@@ -435,7 +436,7 @@ export class GameEngineService
       this.logger.warn(
         `Cannot start ${gameCode}: quiz ${session.quizId} is no longer listed`,
       );
-      return;
+      return false;
     }
 
     // A row whose type this build doesn't know (or whose content no longer
@@ -457,6 +458,7 @@ export class GameEngineService
     );
     await this.run(gameCode, effects);
     this.logger.log(`Game ${gameCode} started (${questions.length} questions)`);
+    return true;
   }
 
   /**

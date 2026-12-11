@@ -70,7 +70,7 @@ is in **[docs/self-hosting.md](docs/self-hosting.md)**.
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) **≥ 18** (20 LTS recommended) — Yarn 4 is bundled via Corepack.
+- [Node.js](https://nodejs.org) **≥ 20.19** (22 LTS recommended) — Yarn 4 is bundled via Corepack.
 - [Docker](https://docs.docker.com/get-docker/) (for the local Postgres + Redis).
 - [Python](https://www.python.org/) **3.12** — only if you want the AI Knowledge Spaces service.
 

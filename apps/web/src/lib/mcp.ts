@@ -10,8 +10,11 @@ import { MCP_ENDPOINT_PATH } from "@buzrr/contract";
 export function mcpResourceUrl(): string {
   const explicit = process.env.MCP_RESOURCE_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, "");
-  const api = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001")
-    .trim()
-    .replace(/\/+$/, "");
+  // Same base as the API client (lib/api/client.ts).
+  const api = (
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SOCKET_URL?.trim() ||
+    "http://localhost:3001"
+  ).replace(/\/+$/, "");
   return `${api}${MCP_ENDPOINT_PATH}`;
 }

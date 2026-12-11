@@ -31,7 +31,14 @@ export class McpConfig {
     return `${this.webUrl()}/api/auth`;
   }
 
+  /**
+   * Where this API fetches the token-signing keys. `MCP_JWKS_URL` sets it
+   * when the API reaches the web app at an internal address (in Docker
+   * Compose, `http://web:3000/api/auth/jwks`); the issuer stays the public URL.
+   */
   jwksUrl(): string {
+    const explicit = this.config.get<string>("MCP_JWKS_URL")?.trim();
+    if (explicit) return explicit;
     return `${this.issuer()}/jwks`;
   }
 

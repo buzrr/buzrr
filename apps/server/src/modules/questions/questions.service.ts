@@ -411,25 +411,43 @@ export class QuestionsService {
           SELECT "isPublic" FROM "Quiz" WHERE "id" = ${quizId} FOR UPDATE`;
         if (!row) throw new NotFoundException("Unauthorized or quiz not found");
         const count = await tx.question.count({ where: { quizId } });
-        for (const [index, question] of checked.entries()) {
-          await tx.question.create({
-            data: {
-              title: question.title,
-              type: question.type,
-              config: question.config,
-              options: { create: question.options },
-              quizId,
-              timeOut: question.timeOut ?? DEFAULT_TIME_OUT,
-              order: count + index + 1,
-              moderationStatus: !row.isPublic
-                ? "draft"
-                : question.duelEligible
-                  ? "pending"
-                  : "unapproved",
-              createdById: user.userId,
-            },
-          });
-        }
+        // Two bulk inserts, not a nested create per question: up to 100
+        // sequential round trips could outlast the transaction timeout (see
+        // createStandalone).
+        const rows = checked.map((question) => ({
+          ...question,
+          id: randomUUID(),
+        }));
+        await tx.question.createMany({
+          data: rows.map((question, index) => ({
+            id: question.id,
+            title: question.title,
+            type: question.type,
+            config: question.config,
+            quizId,
+            timeOut: question.timeOut ?? DEFAULT_TIME_OUT,
+            order: count + index + 1,
+            moderationStatus: !row.isPublic
+              ? "draft"
+              : question.duelEligible
+                ? "pending"
+                : "unapproved",
+            createdById: user.userId,
+          })),
+        });
+        // Options are read back ordered by createdAt; distinct timestamps
+        // keep the authored order.
+        const base = Date.now();
+        await tx.option.createMany({
+          data: rows.flatMap((question) =>
+            question.options.map((option, index) => ({
+              questionId: question.id,
+              title: option.title,
+              isCorrect: option.isCorrect,
+              createdAt: new Date(base + index),
+            })),
+          ),
+        });
         return {
           delisted: await this.listing.markContentChanged(tx, quizId),
           questionCount: count + checked.length,

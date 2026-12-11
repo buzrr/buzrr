@@ -14,8 +14,11 @@ import { z } from "zod";
 import {
   DEFAULT_TIME_OUT,
   MAX_PUBLIC_QUIZ_PAGE_SIZE,
+  MAX_POLL_OPTIONS,
   MAX_PUBLIC_QUIZ_SEARCH,
+  MAX_WORDS,
   MCP_TOOLS,
+  MIN_POLL_OPTIONS,
   QUESTION_TYPES,
   READ_TIME_OPTIONS,
   questionDefinitionSchema,
@@ -46,8 +49,8 @@ const QUESTION_TYPE_GUIDE = `Every question has: type, title (the question text,
 
 - multiple_choice: 2–6 options. Exactly one isCorrect: true, unless config.multiSelect is true (then one or more). Keep options short (1–5 words). Scored.
 - true_false: a statement. Give no options and set config.answer to true or false. Scored.
-- poll: 2–6 options, none correct (isCorrect: false). config.multiSelect (default false) lets players pick several. Not scored; results show live.
-- word_cloud: no options. config.maxAnswers (1–3+, default 3), config.maxLength (20 or 40), config.multipleSubmissions (default false). Not scored.
+- poll: ${MIN_POLL_OPTIONS}–${MAX_POLL_OPTIONS} options, none correct (isCorrect: false). config.multiSelect (default false) lets players pick several. Not scored; results show live.
+- word_cloud: no options. config.maxAnswers (1–${MAX_WORDS}, default ${MAX_WORDS}), config.maxLength (20 or 40), config.multipleSubmissions (default false). Not scored.
 - rating: no options. config.scale ("5", "10" or "stars"), config.lowLabel and config.highLabel (labels for the ends). Not scored.
 - open_text: no options. config.maxLength (100, 200 or 500), config.allowAnonymous (default true), config.multipleSubmissions (default false). Not scored.
 
@@ -224,9 +227,12 @@ export class McpToolsService {
       READ_ONLY,
       { quizId: id("quiz") },
       async ({ quizId }) => {
-        const [quiz, { questions }] = await Promise.all([
+        const [quiz, { questions }, timesHosted] = await Promise.all([
           this.quizzes.findOneForUser(user, quizId),
           this.questions.findAllForQuiz(user, quizId),
+          this.prisma.db.gameResult.count({
+            where: { quizId, hostId: caller.userId },
+          }),
         ]);
         return {
           id: quiz.id,
@@ -235,7 +241,7 @@ export class McpToolsService {
           isPublic: quiz.isPublic,
           listingStatus: quiz.listingStatus,
           listingNote: quiz.listingNote,
-          timesHosted: quiz.gameResults.length,
+          timesHosted,
           questions: questions.map((q) => ({
             id: q.id,
             order: q.order,
@@ -534,7 +540,11 @@ export class McpToolsService {
             `No players have joined yet. Share ${web}/join/${room.gameCode} (code ${room.gameCode}) and try again.`,
           );
         }
-        await this.engine.startGame(room.gameCode);
+        if (!(await this.engine.startGame(room.gameCode))) {
+          return fail(
+            "Buzrr couldn't start this game. If it's someone else's public quiz, it may no longer be listed in Explore; check the host screen.",
+          );
+        }
         return this.describeRoom(
           room,
           roomId,
@@ -557,11 +567,18 @@ export class McpToolsService {
           return fail("This game has ended.");
         }
         await this.engine.hostNext(room.gameCode);
-        return this.describeRoom(
-          room,
-          roomId,
-          await this.engine.getSnapshot(room.gameCode),
-        );
+        const after = await this.engine.getSnapshot(room.gameCode);
+        // Moving on from the final leaderboard ends the game and closes the
+        // room, so there's no snapshot left to describe.
+        if (!after) {
+          return {
+            roomId,
+            quizTitle: room.quiz.title,
+            phase: "ended",
+            hint: "The game is over. Call list_game_history for the results.",
+          };
+        }
+        return this.describeRoom(room, roomId, after);
       },
     );
 

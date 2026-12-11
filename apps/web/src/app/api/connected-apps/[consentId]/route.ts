@@ -5,6 +5,10 @@ import { auth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+const WEB_ORIGIN = new URL(
+  process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000",
+).origin;
+
 /**
  * Disconnect an app: drop the user's consent and revoke every token it holds
  * for them. Refresh tokens stop working at once; the API's /api/mcp checks the
@@ -15,9 +19,11 @@ export async function DELETE(
   { params }: { params: Promise<{ consentId: string }> },
 ) {
   // Cookies are SameSite=Lax, which already keeps cross-site DELETEs out;
-  // this makes the same-origin requirement explicit.
+  // this makes the same-origin requirement explicit. Compared with the
+  // configured public origin (Better Auth's base URL), not request.url, which
+  // behind a proxy can carry an internal host.
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  if (origin && origin !== WEB_ORIGIN) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const session = await auth.api.getSession({ headers: await headers() });

@@ -26,6 +26,10 @@ import { mcpResourceUrl } from "@/lib/mcp";
 import { faqPageSchema, siteGraph, webPageSchema } from "@/lib/seo/json-ld";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
+// The server URL comes from MCP_RESOURCE_URL, a runtime setting (a Docker
+// image is built once and configured at start), so render per request.
+export const dynamic = "force-dynamic";
+
 const TITLE = "Buzrr MCP Server: Build and Host Quizzes from AI Agents";
 const DESCRIPTION =
   "Connect Claude, ChatGPT, Cursor, VS Code or any MCP client to Buzrr. Create and edit quizzes, generate them with AI, and host live games from a chat.";
@@ -96,9 +100,10 @@ const CLIENTS: {
   {
     name: "ChatGPT",
     steps: [
-      "Custom MCP connectors in ChatGPT need developer mode. Turn it on in Settings → Apps & Connectors → Advanced settings (menu names vary by plan and version).",
-      "Create a connector, paste the server URL below, and choose OAuth as the authentication.",
-      "Sign in to Buzrr and select Allow, then enable the connector in a chat.",
+      "Open Plugins in ChatGPT, select the plus button and choose Add custom MCP server. Which plans can add custom servers depends on your ChatGPT plan and workspace settings.",
+      "Paste the server URL below and choose OAuth as the authentication.",
+      "Sign in to Buzrr and select Allow, then turn on Buzrr in a chat.",
+      "Legacy: older ChatGPT versions add custom servers only in developer mode (Settings → Apps & Connectors → Advanced settings), then let you create a connector the same way.",
     ],
   },
   {
@@ -196,7 +201,7 @@ const FAQS = [
   {
     question: "Which AI apps work with Buzrr?",
     answer:
-      "Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and Claude Code), ChatGPT in developer mode, Cursor, VS Code with GitHub Copilot, and Windsurf. Clients that only run local servers can connect through mcp-remote.",
+      "Any app that supports remote MCP servers with OAuth sign-in, including Claude (web, desktop and Claude Code), ChatGPT, Cursor, VS Code with GitHub Copilot, and Windsurf. Clients that only run local servers can connect through mcp-remote.",
   },
   {
     question: "Does it cost anything?",

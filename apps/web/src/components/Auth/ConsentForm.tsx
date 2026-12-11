@@ -14,16 +14,21 @@ export default function ConsentForm() {
   const [error, setError] = useState<string | null>(null);
 
   async function decide(accept: boolean) {
+    const fallback =
+      "Something went wrong. Start connecting again from the app.";
     setPending(accept ? "allow" : "deny");
     setError(null);
-    const { error: consentError } = await authClient.oauth2.consent({
-      accept,
-    });
-    if (consentError) {
-      setError(
-        consentError.message ??
-          "Something went wrong. Start connecting again from the app.",
-      );
+    try {
+      const { error: consentError } = await authClient.oauth2.consent({
+        accept,
+      });
+      if (consentError) {
+        setError(consentError.message ?? fallback);
+        setPending(null);
+      }
+    } catch {
+      // Network failure: the request never got an answer.
+      setError(fallback);
       setPending(null);
     }
   }
