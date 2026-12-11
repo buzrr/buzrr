@@ -451,14 +451,21 @@ export class GameEngineService
       );
     }
 
-    const { effects } = step(
+    const next = step(
       state,
       { type: "start", questions, quizTitle: session.quiz.title },
       Date.now(),
     );
-    await this.run(gameCode, effects);
-    this.logger.log(`Game ${gameCode} started (${questions.length} questions)`);
-    return true;
+    await this.run(gameCode, next.effects);
+    // The core refuses (a no-op that leaves the lobby as it was) when no
+    // question is playable.
+    const started = next.state.meta.phase !== "lobby";
+    if (started) {
+      this.logger.log(
+        `Game ${gameCode} started (${questions.length} questions)`,
+      );
+    }
+    return started;
   }
 
   /**

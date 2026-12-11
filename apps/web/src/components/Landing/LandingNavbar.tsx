@@ -53,9 +53,9 @@ function IntegrationsMenu() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpen(false);
-      // Keyboard dismissal returns focus to the trigger; a click outside
-      // leaves focus where the user put it.
-      trigger.current?.focus();
+      // Focus goes back to the trigger only if it was inside the menu; Esc
+      // pressed elsewhere, or a click outside, leaves focus where it is.
+      if (ref.current?.contains(e.target as Node)) trigger.current?.focus();
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);

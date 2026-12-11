@@ -74,8 +74,8 @@ token**. It adds no new identity kind: a token's `sub` is the user, and its
    and new clients are linked to it.
 3. **The API verifies** (`modules/mcp/mcp-auth.service.ts`): signature against
    `<issuer>/jwks` (jose remote JWKS, cached, refetched on an unknown `kid`;
-   `MCP_JWKS_URL` overrides the fetch address, e.g. `http://web:3000` in
-   Compose), `iss`, `aud` = its own resource URL, `typ`, then **a fresh DB
+   `MCP_JWKS_URL` overrides the full fetch URL, e.g.
+   `http://web:3000/api/auth/jwks` in Compose), `iss`, `aud` = its own resource URL, `typ`, then **a fresh DB
    read that a consent for (`sub`, `azp`) still exists and began no later than
    the token's `iat`**, and the scopes used are the token's intersected with
    the consent's. Like role and plan checks, that makes revocation immediate

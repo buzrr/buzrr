@@ -542,7 +542,7 @@ export class McpToolsService {
         }
         if (!(await this.engine.startGame(room.gameCode))) {
           return fail(
-            "Buzrr couldn't start this game. If it's someone else's public quiz, it may no longer be listed in Explore; check the host screen.",
+            "Buzrr couldn't start this game. The quiz may have no playable questions, or, if it's someone else's public quiz, it may no longer be listed in Explore.",
           );
         }
         return this.describeRoom(
