@@ -8,5 +8,6 @@ import { QuizzesService } from "./quizzes.service";
   imports: [BillingModule, PublicQuizzesModule],
   controllers: [QuizzesController],
   providers: [QuizzesService],
+  exports: [QuizzesService],
 })
 export class QuizzesModule {}

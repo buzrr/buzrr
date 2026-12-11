@@ -47,6 +47,51 @@ need cross-app thinking.
 `{ playerId }`, else `{ userId, email }`. Player JWTs are minted by the server
 itself (`PlayersService.create`).
 
+## MCP server OAuth
+
+AI agents reach the API through the MCP server (`POST /api/mcp`), and they
+sign users in with **OAuth 2.1, a separate trust chain from the HS256 bridge
+token**. It adds no new identity kind: a token's `sub` is the user, and its
+`azp` is the app acting for them. ADR-017 has the reasoning.
+
+1. **The web app is the authorization server.** In `lib/auth.ts`, Better
+   Auth's `jwt` plugin (signing keys in `jwks`; only `/token` disabled) and
+   `@better-auth/oauth-provider` run `/api/auth/oauth2/*`. MCP clients
+   self-register (RFC 7591, unauthenticated, `authorization_code` +
+   `refresh_token` only; a registration whose redirect URIs are all loopback
+   `http` is marked `application_type: native` by a `before` hook, or local
+   clients like Claude Code and Cursor would be refused as "web" clients). They send the user to `/auth/login`, which resumes
+   the flow through `oauthProviderClient` (the login form must not navigate
+   when the response is a redirect), then to `/auth/consent`. Discovery
+   documents are served from `app/.well-known/*` and
+   `app/api/auth/.well-known/openid-configuration` (`lib/oauth-metadata.ts`).
+2. **Tokens.** Access tokens are 1-hour EdDSA JWTs (`typ: at+jwt`,
+   `iss = <BETTER_AUTH_URL>/api/auth`, `aud` = the MCP resource URL, `scope`).
+   Refresh tokens are opaque and stored. A token is a JWT only when the
+   client sends the RFC 8707 `resource` parameter, which MCP clients must.
+   The resource (`lib/mcp.ts` → `MCP_RESOURCE_URL`, default
+   `NEXT_PUBLIC_API_URL + /api/mcp`) is seeded as an `oauth_resources` row,
+   and new clients are linked to it.
+3. **The API verifies** (`modules/mcp/mcp-auth.service.ts`): signature against
+   `<issuer>/jwks` (jose remote JWKS, cached, refetched on an unknown `kid`),
+   `iss`, `aud` = its own resource URL, `typ`, then **a fresh DB read that a
+   consent for (`sub`, `azp`) still exists**. Like role and plan checks, that
+   makes revocation immediate rather than waiting out the token. A failure is
+   a 401 with `WWW-Authenticate: Bearer resource_metadata=…` pointing at
+   `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728), which names the
+   web issuer. `BETTER_AUTH_SECRET` plays no part in this chain.
+4. **Scopes** (`MCP_SCOPES` in `@buzrr/contract`): `buzrr:read`,
+   `buzrr:write`, `buzrr:host`, plus the OIDC ones. Each tool needs one;
+   tools outside the grant are never registered.
+5. **Revocation.** Settings → Connected apps (`app/api/connected-apps/*`, web
+   reads and writes the OAuth tables directly, since they're auth data)
+   revokes the user's refresh and access tokens for the client and deletes
+   the consent, which makes step 3 reject the app at once.
+6. **Admin surface locked.** `clientPrivileges` / `resourcePrivileges` allow
+   only superadmins (fresh DB role read) to use the plugin's OAuth client and
+   resource management endpoints. Without them any signed-in user could.
+   Self-registration doesn't pass through them.
+
 ## HTTP authorization (server)
 
 - `JwtAuthGuard` is a **global APP_GUARD** (`app.module.ts`) — every HTTP
@@ -62,7 +107,8 @@ itself (`PlayersService.create`).
   `User.role` per request** — JWTs live 7 days and a demotion must bite
   immediately. Never derive role from the token.
 - Public routes (verified): `POST/PATCH/GET /api/players*`, `GET
-/api/game-sessions/player-play/:playerId`, `GET /health`,
+/api/game-sessions/player-play/:playerId`, `GET /health`, `POST /api/mcp`
+  (OAuth bearer, checked by `McpAuthService`), `GET /.well-known/oauth-protected-resource*`,
   and `POST /api/billing/webhooks/dodo` (authenticated by the Dodo webhook
   signature instead of a JWT).
 - Ownership checks are per-service (`where: { id, userId }` patterns in

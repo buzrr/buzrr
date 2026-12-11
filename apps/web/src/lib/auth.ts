@@ -1,9 +1,13 @@
 import "server-only";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { jwt } from "better-auth/plugins";
+import { oauthProvider } from "@better-auth/oauth-provider";
 import { prisma } from "@buzrr/prisma";
+import { MCP_OIDC_SCOPES, MCP_SCOPE_NAMES } from "@buzrr/contract";
 import { getAuthMethods } from "./auth-methods";
+import { mcpResourceUrl } from "./mcp";
 
 type Auth = ReturnType<typeof betterAuth>;
 
@@ -19,10 +23,58 @@ function getAuth(): Auth {
     );
   }
 
+  const mcpResource = mcpResourceUrl();
+  const oauthScopes = [...MCP_OIDC_SCOPES, ...MCP_SCOPE_NAMES];
+
   _auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
     trustedOrigins: process.env.TRUSTED_ORIGINS?.split(",") ?? [],
     database: prismaAdapter(prisma, { provider: "postgresql" }),
+    // The jwt plugin's own session-token endpoint isn't used: it is here only
+    // to sign OAuth access tokens. The API's 7-day HS256 bridge token
+    // (api/auth/access-token) is unchanged.
+    disabledPaths: ["/token"],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/oauth2/register") return;
+        return { context: { body: asLoopbackNativeClient(ctx.body) } };
+      }),
+    },
+    plugins: [
+      jwt({ disableSettingJwtHeader: true }),
+      // OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT,
+      // Cursor, …). They self-register (RFC 7591), send the user through
+      // /auth/login and /auth/consent, and get a 1-hour JWT access token
+      // whose audience is the API's /api/mcp endpoint, which verifies it
+      // against /api/auth/jwks. See docs/architecture/auth.md § MCP.
+      oauthProvider({
+        loginPage: "/auth/login",
+        consentPage: "/auth/consent",
+        scopes: oauthScopes,
+        resources: [
+          {
+            identifier: mcpResource,
+            name: "Buzrr MCP server",
+            allowedScopes: oauthScopes,
+          },
+        ],
+        // MCP clients can't be pre-registered: each install registers itself.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultScopes: oauthScopes,
+        clientRegistrationDefaultResources: [mcpResource],
+        // User-delegated grants only: no machine (client_credentials) tokens.
+        grantTypes: ["authorization_code", "refresh_token"],
+        // Without these hooks any signed-in user could manage every OAuth
+        // client and resource through /oauth2/* and /admin/oauth2/*. Only a
+        // superadmin may; self-registration above doesn't pass through them.
+        clientPrivileges: ({ user }) => isSuperadmin(user?.id),
+        resourcePrivileges: ({ user }) => isSuperadmin(user?.id),
+        // Yarn installs a second, identical copy of @better-auth/core for
+        // this peer-dependent plugin, so its types don't unify with
+        // better-auth's. Runtime state is shared through globalThis by design.
+      }) as unknown as BetterAuthPlugin,
+    ],
     socialProviders: methods.google
       ? {
           google: {
@@ -80,6 +132,52 @@ function getAuth(): Auth {
   }) as unknown as Auth;
 
   return _auth!;
+}
+
+/**
+ * RFC 7591 defaults `application_type` to "web", which the OAuth provider
+ * only lets use https, non-loopback redirects. Local MCP clients (Claude
+ * Code, Cursor, VS Code, mcp-remote, MCP Inspector) register an
+ * `http://localhost:<port>/callback` redirect without naming a type, so
+ * treat a registration whose redirects are all loopback http as the native
+ * app it is (RFC 8252 §7.3). Anything else is left to the plugin's checks.
+ */
+function asLoopbackNativeClient(body: unknown): unknown {
+  if (typeof body !== "object" || body === null) return body;
+  const registration = body as {
+    application_type?: unknown;
+    redirect_uris?: unknown;
+  };
+  const uris = registration.redirect_uris;
+  if (
+    registration.application_type !== undefined ||
+    !Array.isArray(uris) ||
+    uris.length === 0
+  ) {
+    return body;
+  }
+  const allLoopback = uris.every((uri) => {
+    if (typeof uri !== "string") return false;
+    try {
+      const url = new URL(uri);
+      return (
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+      );
+    } catch {
+      return false;
+    }
+  });
+  return allLoopback ? { ...registration, application_type: "native" } : body;
+}
+
+async function isSuperadmin(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+  return user?.role === "superadmin";
 }
 
 export const auth = new Proxy({} as Auth, {

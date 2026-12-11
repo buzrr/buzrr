@@ -12,6 +12,7 @@ import {
   authoredOptionSchema,
   type AuthoredOption,
   type CreateStandaloneQuestions,
+  type QuestionDefinition,
 } from "@buzrr/contract";
 import {
   MediaStorage,
@@ -367,6 +368,76 @@ export class QuestionsService {
       });
       if (delisted) this.listing.publicPagesChanged(quizId);
     }
+  }
+
+  /**
+   * Append text-only questions to a quiz in one transaction (the MCP
+   * `add_questions` tool). Same rules as creating one in the editor: each is
+   * checked by its type's handler, moderation status follows the quiz's
+   * publish state, and a listed quiz goes back to review.
+   */
+  async appendQuestions(
+    user: AuthUser,
+    quizId: string,
+    questions: QuestionDefinition[],
+  ): Promise<{ added: number; questionCount: number }> {
+    await this.assertQuizOwned(quizId, user.userId);
+    const checked = questions.map((question, index) => {
+      try {
+        const definition = validateDefinition(question.type, {
+          options: question.options,
+          config: question.config,
+        });
+        return {
+          ...question,
+          ...definition,
+          duelEligible: isDuelEligible(question.type, definition),
+        };
+      } catch (err) {
+        if (err instanceof QuestionDefinitionError) {
+          throw new BadRequestException(
+            `Question ${index + 1}: ${err.message}`,
+          );
+        }
+        throw err;
+      }
+    });
+
+    const { delisted, questionCount } = await this.prisma.db.$transaction(
+      async (tx) => {
+        // Quiz row first, as in upsertFromMultipart: `isPublic` read under
+        // the lock, and the same lock order as a publish toggle.
+        const [row] = await tx.$queryRaw<{ isPublic: boolean }[]>`
+          SELECT "isPublic" FROM "Quiz" WHERE "id" = ${quizId} FOR UPDATE`;
+        if (!row) throw new NotFoundException("Unauthorized or quiz not found");
+        const count = await tx.question.count({ where: { quizId } });
+        for (const [index, question] of checked.entries()) {
+          await tx.question.create({
+            data: {
+              title: question.title,
+              type: question.type,
+              config: question.config,
+              options: { create: question.options },
+              quizId,
+              timeOut: question.timeOut ?? DEFAULT_TIME_OUT,
+              order: count + index + 1,
+              moderationStatus: !row.isPublic
+                ? "draft"
+                : question.duelEligible
+                  ? "pending"
+                  : "unapproved",
+              createdById: user.userId,
+            },
+          });
+        }
+        return {
+          delisted: await this.listing.markContentChanged(tx, quizId),
+          questionCount: count + checked.length,
+        };
+      },
+    );
+    if (delisted) this.listing.publicPagesChanged(quizId);
+    return { added: checked.length, questionCount };
   }
 
   /**

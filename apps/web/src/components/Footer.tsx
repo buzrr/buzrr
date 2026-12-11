@@ -8,7 +8,7 @@ import ThemeToggle from "./ThemeToggle";
 import supportLinks from "@/data/support-links.json";
 
 // Routes that render their own full footer + theme toggle (landing & co).
-const ROUTES_WITH_OWN_FOOTER = ["/", "/docs", "/support", "/pricing"];
+const ROUTES_WITH_OWN_FOOTER = ["/", "/support", "/pricing"];
 
 // Route prefixes where the bar is hidden on every subpage: the checkout flow,
 // and the marketing + legal pages in app/(marketing), which render LandingFooter.
@@ -19,6 +19,7 @@ const PREFIXES_WITHOUT_FOOTER = [
   "/use-cases",
   "/open-source-quiz-platform",
   "/self-hosted-quiz",
+  "/integrations",
   "/privacy",
   "/terms",
   "/refund-policy",

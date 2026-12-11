@@ -8,5 +8,6 @@ import { GameSessionsService } from "./game-sessions.service";
   imports: [GameEngineModule, BillingModule],
   controllers: [GameSessionsController],
   providers: [GameSessionsService],
+  exports: [GameSessionsService],
 })
 export class GameSessionsModule {}

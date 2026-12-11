@@ -32,7 +32,8 @@ const columns = [
     title: "Product",
     links: [
       { name: "Pricing", href: "/pricing" },
-      { name: "Docs", href: "/docs" },
+      { name: "Integrations", href: "/integrations" },
+      { name: "MCP server", href: "/integrations/mcp" },
       { name: "Open-source quiz platform", href: "/open-source-quiz-platform" },
       { name: "Self-hosted quiz", href: "/self-hosted-quiz" },
     ],

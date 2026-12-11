@@ -42,7 +42,14 @@ async function bootstrap() {
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"],
   });
-  app.setGlobalPrefix("api", { exclude: ["health"] });
+  app.setGlobalPrefix("api", {
+    // RFC 9728 metadata for the MCP endpoint lives at the origin's root.
+    exclude: [
+      "health",
+      ".well-known/oauth-protected-resource",
+      ".well-known/oauth-protected-resource/api/mcp",
+    ],
+  });
   // STORAGE_DRIVER=local: the API serves the uploads it stored. Only sniffed
   // raster images ever land in the directory (local.storage.ts), and nosniff
   // keeps a browser from second-guessing their type.

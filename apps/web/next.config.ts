@@ -52,11 +52,19 @@ const nextConfig: NextConfig = {
     "@prisma/adapter-pg",
     "pg",
     "better-auth",
+    "@better-auth/core",
+    "@better-auth/oauth-provider",
     "kysely",
   ],
   transpilePackages: ["@buzrr/prisma", "@buzrr/contract"],
   experimental: {
     agentUpgrade: "security",
+  },
+  // The placeholder /docs page was replaced by /integrations.
+  async redirects() {
+    return [
+      { source: "/docs", destination: "/integrations", permanent: false },
+    ];
   },
   // App screens are never search results. Their layouts also set a robots
   // meta tag, but on dynamic routes Next streams metadata via JS for most

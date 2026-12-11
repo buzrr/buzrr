@@ -123,6 +123,10 @@ services:
       PORT: "3001"
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       WEB_ORIGIN: ${PUBLIC_WEB_URL:-http://localhost:3000}
+      # MCP server (/api/mcp): where its OAuth tokens are issued, and the
+      # resource they're issued for. Must match the web service's.
+      BETTER_AUTH_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+      MCP_RESOURCE_URL: ${PUBLIC_API_URL:-http://localhost:3001}/api/mcp
       # Refreshes cached public Explore pages after a listing change.
       WEB_INTERNAL_URL: http://web:3000
       # Billing is a hosted-service feature; self-hosted means Pro limits.
@@ -179,6 +183,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       BETTER_AUTH_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
       TRUSTED_ORIGINS: ${PUBLIC_WEB_URL:-http://localhost:3000},${PUBLIC_API_URL:-http://localhost:3001}
+      MCP_RESOURCE_URL: ${PUBLIC_API_URL:-http://localhost:3001}/api/mcp
       # Local accounts work offline; Google sign-in is added when its
       # credentials are set.
       AUTH_EMAIL_PASSWORD: ${AUTH_EMAIL_PASSWORD:-ON}

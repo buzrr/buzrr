@@ -26,6 +26,7 @@ Format: Title · Status · Context · Decision · Consequences · Alternatives
 | [014](014-self-hosting-without-saas.md)                | Self-hosting with no SaaS lock-in (storage, models, local accounts, compose)  | Accepted                            |
 | [015](015-duel-categories-and-standalone-questions.md) | Duel categories with per-category ratings, standalone questions, daily streak | Accepted                            |
 | [016](016-public-quiz-library.md)                      | Public quiz library: reviewed listing, likes, anyone can host                 | Accepted                            |
+| [017](017-mcp-server-over-oauth.md)                    | MCP server on the API, signed in with OAuth from Better Auth                  | Accepted                            |
 
 New ADRs: next number, same format, add a row here. Reversing a decision:
 mark the old one "Superseded by NNN", don't delete it.

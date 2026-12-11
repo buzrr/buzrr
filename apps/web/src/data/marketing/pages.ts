@@ -49,6 +49,27 @@ export const SELF_HOST_PAGE: MarketingPage = {
   sourceFiles: [`${MARKETING}/self-hosted-quiz/page.tsx`],
 };
 
+export const INTEGRATIONS_HUB: MarketingPage = {
+  path: "/integrations",
+  ogKey: "integrations",
+  ogEyebrow: "Integrations",
+  ogTitle: "Connect Buzrr to the AI tools you already use",
+  ogAlt: "Buzrr integrations",
+  sourceFiles: [`${MARKETING}/integrations/page.tsx`],
+};
+
+export const MCP_PAGE: MarketingPage = {
+  path: "/integrations/mcp",
+  ogKey: "integrations-mcp",
+  ogEyebrow: "MCP server",
+  ogTitle: "Build and host Buzrr quizzes from Claude, ChatGPT or Cursor",
+  ogAlt: "The Buzrr MCP server",
+  sourceFiles: [
+    `${MARKETING}/integrations/mcp/page.tsx`,
+    "../../../packages/contract/src/mcp.ts",
+  ],
+};
+
 export const ALTERNATIVES_HUB: MarketingPage = {
   path: "/alternatives",
   ogKey: "alternatives",
@@ -115,6 +136,8 @@ export const MARKETING_PAGES: MarketingPage[] = [
   ...USE_CASE_SLUGS.map(pageForUseCase),
   OPEN_SOURCE_PAGE,
   SELF_HOST_PAGE,
+  INTEGRATIONS_HUB,
+  MCP_PAGE,
 ];
 
 export function ogImageFor(page: MarketingPage) {
