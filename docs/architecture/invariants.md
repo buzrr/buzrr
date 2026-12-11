@@ -79,8 +79,9 @@ the docs, and write an ADR.
     (`UpdateUserRoleDto` restricts to `admin|user`; service refuses to touch
     superadmins or yourself).
 15. **[implied] Better Auth's tables belong to the web app.** The server only
-    reads `Session` for socket cookie fallback; all writes go through Better
-    Auth in `apps/web`.
+    reads `Session` for socket cookie fallback and `oauth_consents` for MCP
+    requests; all writes go through Better Auth in `apps/web` (or, for
+    revoking an app, the web's Connected-apps routes).
 16. **[explicit] Duel invite codes are bearer tokens** — 13 chars ≈ 64 bits
     for that reason; game codes may stay short only because the socket gate
     also requires roster membership (`duel-code.ts` comments). Don't shorten
@@ -245,3 +246,19 @@ the docs, and write an ADR.
     `createRoom` accepts any approved quiz, so per-quiz sessions/results
     shown to an owner must be filtered by `creatorId`/`hostId`, and nothing a
     host receives before the game may include the quiz's answers.
+
+## MCP server
+
+48. **[explicit] MCP access is OAuth, never the bridge token, and is
+    re-checked per request.** `/api/mcp` accepts only Better Auth OAuth
+    access tokens (`typ: at+jwt`, `aud` = the MCP resource URL), and each
+    request also requires a live `oauth_consents` row for (`sub`, `azp`), so
+    a disconnect applies immediately. Don't accept the HS256 bridge JWT
+    there, or MCP tokens anywhere else. ([ADR-017](../adr/017-mcp-server-over-oauth.md))
+49. **[explicit] MCP tools are wrappers, not a second API.** Each tool calls
+    the same service a REST controller or socket intent uses, with the same
+    `AuthUser`, so ownership, plan limits, moderation and review rules can't
+    diverge. Hosting tools only send host intents to `GameEngineService`
+    (invariant #1). The tool and scope catalog lives in `@buzrr/contract`
+    (`MCP_TOOLS`, `MCP_SCOPES`), which the server registers from and the docs
+    page renders.

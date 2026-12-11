@@ -21,6 +21,7 @@ export class RateLimitService {
   private readonly defaultLimit: Ratelimit | null;
   private readonly aiLimit: Ratelimit | null;
   private readonly reportLimit: Ratelimit | null;
+  private readonly mcpLimit: Ratelimit | null;
 
   constructor(private readonly config: ConfigService) {
     const url = config.get<string>("UPSTASH_REDIS_REST_URL");
@@ -29,6 +30,7 @@ export class RateLimitService {
       this.defaultLimit = null;
       this.aiLimit = null;
       this.reportLimit = null;
+      this.mcpLimit = null;
       return;
     }
     const redis = new Redis({ url, token });
@@ -43,6 +45,13 @@ export class RateLimitService {
     this.reportLimit = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(10, "600s"),
+    });
+    // Per user, not per IP: MCP calls come from the AI vendors' servers, so
+    // many users share a few IPs. An agent chains several calls per turn.
+    this.mcpLimit = new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(120, "60s"),
+      prefix: "ratelimit:mcp",
     });
   }
 
@@ -60,7 +69,9 @@ export class RateLimitService {
         ? this.aiLimit
         : profile === "report"
           ? this.reportLimit
-          : this.defaultLimit;
+          : profile === "mcp"
+            ? this.mcpLimit
+            : this.defaultLimit;
     if (!limiter) {
       throw new ServiceUnavailableException(
         "Rate limiting is ON but Upstash is not configured",

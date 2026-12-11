@@ -13,8 +13,7 @@ const SITEMAP_QUIZ_LIMIT = 500;
 
 /**
  * Canonical, indexable pages only. App areas (admin, player, duel, join,
- * billing, auth), API routes and the noindexed "coming soon" /docs page are
- * deliberately absent — list /docs here once it has real, indexable content.
+ * billing, auth) and API routes are deliberately absent.
  *
  * `lastModified` is the last git commit touching a page's source files
  * (`MarketingPage.sourceFiles`), and is left out wherever git can't say

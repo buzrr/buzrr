@@ -12,6 +12,7 @@ import {
   authoredOptionSchema,
   type AuthoredOption,
   type CreateStandaloneQuestions,
+  type QuestionDefinition,
 } from "@buzrr/contract";
 import {
   MediaStorage,
@@ -367,6 +368,94 @@ export class QuestionsService {
       });
       if (delisted) this.listing.publicPagesChanged(quizId);
     }
+  }
+
+  /**
+   * Append text-only questions to a quiz in one transaction (the MCP
+   * `add_questions` tool). Same rules as creating one in the editor: each is
+   * checked by its type's handler, moderation status follows the quiz's
+   * publish state, and a listed quiz goes back to review.
+   */
+  async appendQuestions(
+    user: AuthUser,
+    quizId: string,
+    questions: QuestionDefinition[],
+  ): Promise<{ added: number; questionCount: number }> {
+    await this.assertQuizOwned(quizId, user.userId);
+    const checked = questions.map((question, index) => {
+      try {
+        const definition = validateDefinition(question.type, {
+          options: question.options,
+          config: question.config,
+        });
+        return {
+          ...question,
+          ...definition,
+          duelEligible: isDuelEligible(question.type, definition),
+        };
+      } catch (err) {
+        if (err instanceof QuestionDefinitionError) {
+          throw new BadRequestException(
+            `Question ${index + 1}: ${err.message}`,
+          );
+        }
+        throw err;
+      }
+    });
+
+    const { delisted, questionCount } = await this.prisma.db.$transaction(
+      async (tx) => {
+        // Quiz row first, as in upsertFromMultipart: `isPublic` read under
+        // the lock, and the same lock order as a publish toggle.
+        const [row] = await tx.$queryRaw<{ isPublic: boolean }[]>`
+          SELECT "isPublic" FROM "Quiz" WHERE "id" = ${quizId} FOR UPDATE`;
+        if (!row) throw new NotFoundException("Unauthorized or quiz not found");
+        const count = await tx.question.count({ where: { quizId } });
+        // Two bulk inserts, not a nested create per question: up to 100
+        // sequential round trips could outlast the transaction timeout (see
+        // createStandalone).
+        const rows = checked.map((question) => ({
+          ...question,
+          id: randomUUID(),
+        }));
+        await tx.question.createMany({
+          data: rows.map((question, index) => ({
+            id: question.id,
+            title: question.title,
+            type: question.type,
+            config: question.config,
+            quizId,
+            timeOut: question.timeOut ?? DEFAULT_TIME_OUT,
+            order: count + index + 1,
+            moderationStatus: !row.isPublic
+              ? "draft"
+              : question.duelEligible
+                ? "pending"
+                : "unapproved",
+            createdById: user.userId,
+          })),
+        });
+        // Options are read back ordered by createdAt; distinct timestamps
+        // keep the authored order.
+        const base = Date.now();
+        await tx.option.createMany({
+          data: rows.flatMap((question) =>
+            question.options.map((option, index) => ({
+              questionId: question.id,
+              title: option.title,
+              isCorrect: option.isCorrect,
+              createdAt: new Date(base + index),
+            })),
+          ),
+        });
+        return {
+          delisted: await this.listing.markContentChanged(tx, quizId),
+          questionCount: count + checked.length,
+        };
+      },
+    );
+    if (delisted) this.listing.publicPagesChanged(quizId);
+    return { added: checked.length, questionCount };
   }
 
   /**

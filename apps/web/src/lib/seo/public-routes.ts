@@ -4,7 +4,7 @@
  * these without waiting for redux-persist, so their HTML is server-rendered.
  * App routes (admin, player, duel, …) are deliberately not listed.
  */
-const EXACT = new Set(["/", "/pricing", "/support", "/docs"]);
+const EXACT = new Set(["/", "/pricing", "/support"]);
 const PREFIXES = [
   "/explore",
   "/alternatives",
@@ -12,6 +12,7 @@ const PREFIXES = [
   "/use-cases",
   "/open-source-quiz-platform",
   "/self-hosted-quiz",
+  "/integrations",
 ];
 
 export function isPublicContentPath(pathname: string | null): boolean {

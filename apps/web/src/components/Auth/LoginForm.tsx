@@ -22,6 +22,15 @@ function sanitizeCallbackURL(value: string | null): string {
   return "/admin";
 }
 
+function isRedirectResponse(data: unknown): boolean {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    "redirect" in data &&
+    data.redirect === true
+  );
+}
+
 const inputClass =
   "w-full rounded-xl border border-lprimary/15 dark:border-white/10 bg-light-bg dark:bg-card-dark px-4 py-3 text-base outline-none focus:border-dprimary";
 
@@ -48,7 +57,7 @@ function EmailPasswordForm({
     const password = String(form.get("password") ?? "");
     setPending(true);
     setError(null);
-    const { error: authError } =
+    const { data, error: authError } =
       mode === "signUp"
         ? await authClient.signUp.email({
             name: String(form.get("name") ?? ""),
@@ -62,6 +71,10 @@ function EmailPasswordForm({
       setPending(false);
       return;
     }
+    // Signing in for an MCP client (an OAuth authorization request is in the
+    // URL): Better Auth answers with the next step of that flow, and its
+    // client is already navigating there.
+    if (isRedirectResponse(data)) return;
     router.push(callbackURL);
   }
 

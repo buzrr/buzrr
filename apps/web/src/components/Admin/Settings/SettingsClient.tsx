@@ -11,7 +11,9 @@ import { z } from "zod";
 import GridListToggle from "@/components/Admin/GridListToggle";
 import NavbarToggle from "@/components/Admin/NavbarToggle";
 import SignOutButton from "@/components/Admin/SignOutButton";
+import ConnectedAppsCard from "@/components/Admin/Settings/ConnectedAppsCard";
 import DeleteProfileButton from "@/components/Admin/Settings/DeleteProfileButton";
+import SettingsCard from "@/components/Admin/Settings/SettingsCard";
 import SelectProfile, { PROFILES } from "@/components/Player/SelectProfile";
 import ThemeToggle from "@/components/ThemeToggle";
 import Button from "@/components/ui/Button";
@@ -51,30 +53,6 @@ function resolveAccountPhoto(userId: string, image: string | null | undefined) {
   } catch {
     return image && !PROFILES.includes(image) ? image : "";
   }
-}
-
-function SettingsCard({
-  title,
-  description,
-  children,
-  className,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      className={`bg-white dark:bg-card-dark rounded-xl p-6 ${className ?? ""}`}
-    >
-      <h2 className="text-lg font-black text-dark dark:text-white">{title}</h2>
-      <p className="text-xs text-off-dark dark:text-off-white mt-1">
-        {description}
-      </p>
-      <div className="mt-4 flex flex-col gap-4">{children}</div>
-    </section>
-  );
 }
 
 function PreferenceRow({
@@ -274,6 +252,7 @@ export default function SettingsClient() {
         <PreferencesCard />
         <AccountCard />
         <PlanCard />
+        <ConnectedAppsCard />
         <DangerZoneCard />
       </div>
     </div>

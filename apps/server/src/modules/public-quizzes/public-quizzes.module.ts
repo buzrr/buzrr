@@ -7,6 +7,6 @@ import { QuizListingService } from "./quiz-listing.service";
 @Module({
   controllers: [PublicQuizzesController],
   providers: [PublicQuizzesService, QuizListingService, PublicPagesRevalidator],
-  exports: [QuizListingService, PublicPagesRevalidator],
+  exports: [PublicQuizzesService, QuizListingService, PublicPagesRevalidator],
 })
 export class PublicQuizzesModule {}

@@ -130,6 +130,20 @@ because superadmin is granted/revoked only by hand in SQL. `db push` does not
 create triggers: locally, run that part of the migration's SQL yourself if you
 change roles and care about the Official pin.
 
+## OAuth provider data (MCP)
+
+Migration `20261211000001_oauth_provider_for_mcp` adds Better Auth's
+OAuth-provider tables, with field names exactly as Better Auth 1.7.7 generates
+them: `jwks` (signing keys), `oauth_clients` (self-registered MCP apps),
+`oauth_resources` (the seeded MCP resource), `oauth_client_resources`,
+`oauth_access_tokens` (opaque tokens only; MCP access tokens are JWTs and
+aren't stored), `oauth_refresh_tokens`, `oauth_consents` and
+`oauth_client_assertions`. Better Auth writes them. The web's Connected-apps
+routes revoke tokens and delete consents. The API only reads
+`oauth_consents` (one row per user and client) on every MCP request. All
+user and session FKs cascade or set null, so deleting a profile takes its
+grants with it. Regenerate with `auth generate` if the plugin is upgraded.
+
 ## Billing data (Buzrr Pro)
 
 - **A plan is never stored.** `EntitlementsService.resolvePlan` derives it on

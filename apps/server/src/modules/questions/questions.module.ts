@@ -16,5 +16,6 @@ import { QuizQuestionsController } from "./quiz-questions.controller";
   ],
   controllers: [QuestionsController, QuizQuestionsController],
   providers: [QuestionsService],
+  exports: [QuestionsService],
 })
 export class QuestionsModule {}

@@ -44,6 +44,10 @@ The web app owns authentication and almost nothing else: every domain read and
 write goes through the Nest server, which is the only process that touches
 gameplay state.
 
+AI agents get the same rules through the **MCP server** at `/api/mcp` on the
+Nest server. Users connect an agent by signing in with OAuth, which the web
+app's Better Auth provides ([ADR-017](docs/adr/017-mcp-server-over-oauth.md)).
+
 ## The server owns the game loop
 
 Clients never decide anything about a game. They send **intent** — `start-game`,

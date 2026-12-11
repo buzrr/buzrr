@@ -9,6 +9,7 @@ import { BillingModule } from "./modules/billing/billing.module";
 import { CategoriesModule } from "./modules/categories/categories.module";
 import { GameSessionsModule } from "./modules/game-sessions/game-sessions.module";
 import { HealthModule } from "./modules/health/health.module";
+import { McpModule } from "./modules/mcp/mcp.module";
 import { ModerationModule } from "./modules/moderation/moderation.module";
 import { PlayersModule } from "./modules/players/players.module";
 import { PublicQuizzesModule } from "./modules/public-quizzes/public-quizzes.module";
@@ -40,6 +41,7 @@ import { RedisModule } from "./redis/redis.module";
     DuelModule,
     UsersModule,
     RealtimeModule,
+    McpModule,
   ],
   providers: [
     {

@@ -17,6 +17,18 @@ stats/history, health endpoint, Vercel Analytics.
 
 ## Recent architectural moves (still fresh, know they exist)
 
+- **MCP server + OAuth provider** (2026-12-11, ADR-017): `POST /api/mcp`
+  (Nest `modules/mcp`, stateless Streamable HTTP) gives AI agents 19 tools
+  over quizzes, profile and hosting. Users sign in through Better Auth's
+  OAuth 2.1 provider on the web (`jwt` + `@better-auth/oauth-provider`,
+  dynamic registration, `/auth/consent`), and the API verifies the JWTs
+  against JWKS and the consent row per request. Settings → Connected apps
+  disconnects. Public docs at `/integrations` and `/integrations/mcp`; the
+  landing header's Docs link became an Integrations dropdown, and the
+  placeholder `/docs` page was removed (it redirects). Migration
+  `20261211000001` needs `migrate:deploy`; production needs
+  `MCP_RESOURCE_URL` set identically on web and API.
+
 - **Public quiz library** (2026-12-05, ADR-016): approved public quizzes are
   browsable in Explore (`/admin/explore`, public `/explore`), likeable
   (`QuizLike` + `Quiz.likeCount`) and hostable by anyone; superadmin quizzes
