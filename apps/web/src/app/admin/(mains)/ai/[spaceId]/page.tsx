@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import SpaceWorkspaceClient from "@/components/Admin/AI/SpaceWorkspaceClient";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 
 export default async function KnowledgeSpacePage({
   params,
@@ -9,7 +8,7 @@ export default async function KnowledgeSpacePage({
   params: Promise<{ spaceId: string }>;
 }) {
   const { spaceId } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session?.user?.id) redirect("/auth/login");
 
   return <SpaceWorkspaceClient spaceId={spaceId} />;

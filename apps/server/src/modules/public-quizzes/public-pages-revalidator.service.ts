@@ -25,8 +25,8 @@ export function signRevalidation(secret: string, body: string): string {
  *
  * Call only after the change has committed. Fire-and-forget, with a few
  * retries (in-process: lost on restart). If every attempt fails, the
- * time-based expiry is what's left: up to 5 minutes for the Explore first
- * page, quiz previews and question titles, and up to 1 hour for the landing
+ * time-based expiry is what's left: up to 5 minutes for quiz previews and
+ * question titles, and up to 1 hour for the Explore first page, the landing
  * shelf and the sitemap. Hosting never relies on these caches — creating a
  * room re-checks the listing in Postgres — so a missed ping only delays what
  * the public pages show. Signed with `BETTER_AUTH_SECRET`, which web and

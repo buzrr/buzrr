@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 import { SignJWT } from "jose";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 
 export async function GET() {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) {
     return NextResponse.json(
-      { error: "Server misconfiguration - missing BETTER_AUTH_SECRET environment variable" },
+      {
+        error:
+          "Server misconfiguration - missing BETTER_AUTH_SECRET environment variable",
+      },
       { status: 500 },
     );
   }
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   const subject = session?.user?.id;
 
   if (!subject) {

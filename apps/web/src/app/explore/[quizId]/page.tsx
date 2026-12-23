@@ -9,6 +9,15 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const revalidate = 300;
 
+/**
+ * No paths at build time, but its presence makes each quiz page ISR: rendered
+ * on its first visit and served from the cache after, instead of rendered on
+ * every request. Takedowns expire it at once via /api/revalidate/public-quizzes.
+ */
+export function generateStaticParams(): { quizId: string }[] {
+  return [];
+}
+
 type Props = { params: Promise<{ quizId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

@@ -8,9 +8,8 @@ import ToastViewport from "@/components/ToastViewport";
 import type { Metadata } from "next";
 import { NOINDEX_METADATA } from "@/lib/seo/metadata";
 
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 import { getUserRole } from "@/lib/get-current-role";
-import { headers } from "next/headers";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -23,7 +22,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session?.user) {
     redirect("/auth/login");
   }

@@ -1,6 +1,5 @@
 import QuizLeaderboardClient from "@/components/Admin/Quiz/QuizLeaderboardClient";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getServerSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 
 export default async function QuizLeaderboard({
@@ -9,7 +8,7 @@ export default async function QuizLeaderboard({
   params: Promise<{ roomId: string }>;
 }) {
   const { roomId } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
 
   if (!session?.user) redirect("/auth/login");
 
