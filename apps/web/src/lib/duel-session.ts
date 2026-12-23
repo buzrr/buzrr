@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 
 /**
  * Server-side gate for the account-only duel routes. Called per page rather
@@ -9,7 +8,7 @@ import { auth } from "@/lib/auth";
  * drops deep links like an invite URL after login.
  */
 export async function requireDuelSession(callbackURL: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session?.user?.id) {
     redirect(`/auth/login?callbackURL=${encodeURIComponent(callbackURL)}`);
   }

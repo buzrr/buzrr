@@ -265,7 +265,13 @@ the Prisma runtime out of the client bundle).
 - Vercel function cost: keep public pages static (no `headers()`/session reads
   in the server component — `/pricing` reads region and session in the
   browser), and admin navbar links use `prefetch={false}` since every admin
-  route renders per request. Don't call `authClient.useSession()` in a
+  route renders per request. Gate pages and routes with `getServerSession()`
+  (`lib/session.ts`), never a static `import { auth }`: on a cold instance
+  that import alone costs ~260 ms of CPU, and the cookie-cache fast path
+  skips it ([auth.md](auth.md)). A dynamic-segment page is only ISR if it
+  exports `generateStaticParams` (`/explore/[quizId]` returns `[]`); without
+  it `revalidate` is ignored and every hit renders. A page's effective
+  `revalidate` is the shortest of its own and its `unstable_cache` calls. Don't call `authClient.useSession()` in a
   component that is prerendered: `better-auth` is a `serverExternalPackages`
   entry and its hook resolves a second React copy at build time (use
   `authClient.getSession()` in a query instead). The client turns off Better

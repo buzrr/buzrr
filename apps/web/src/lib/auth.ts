@@ -91,7 +91,11 @@ function getAuth(): Auth {
       minPasswordLength: 8,
     },
     session: {
-      cookieCache: { enabled: true, maxAge: 5 * 60 },
+      // Pages and routes read this cookie without loading Better Auth
+      // (lib/session.ts), so it is the session check on most requests. A
+      // session revoked elsewhere keeps working here for up to this long;
+      // roles are still read from the database every request.
+      cookieCache: { enabled: true, maxAge: 30 * 60 },
     },
     user: {
       // Powers the settings danger-zone "Delete profile" flow; related rows

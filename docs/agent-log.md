@@ -20,6 +20,7 @@ Format:
 
 ## Entries
 
+- 2026-12-23 — Web server code reads sessions via `getServerSession()` (`lib/session.ts`): signed cookie cache verified without loading Better Auth, full Better Auth only as fallback; cookie cache 5 → 30 min. `/explore/[quizId]` is now ISR. Docs touched: auth.md, frontend.md.
 - 2026-11-04 — `deploy-server.yml` rolls out to several hosts: matrix of targets (`EC2`, `ORACLE0`) with per-target `<T>_*` settings, sequential and carrying on past a failed host. Updated infrastructure.md.
 - 2026-09-18 — Answer window is stamped into meta **before** `question-start` goes out (was: broadcast first, stamp after), and the per-socket RTT credit is gone — `latency-probe`/`monitorLatency` removed from the socket contract, and `ANSWER_GRACE_MS` is now a flat allowance that accepts late-arriving answers at deadline score. Docs touched: realtime.md, invariants.md, ARCHITECTURE.md.
 - 2026-09-16 — Answer window stamped after `question-start` is broadcast; per-socket RTT probe (`latency-probe`, rolling median) credits half the round trip; 300ms grace past the real deadline; clients receive `remainingMs` instead of `deadline`/`serverNow`/`startAt`. Docs touched: realtime.md, invariants.md, frontend.md, ARCHITECTURE.md.

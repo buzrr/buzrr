@@ -22,11 +22,19 @@ need cross-app thinking.
    (min 8 chars; `AUTH_EMAIL_SIGNUP=OFF` disables self-registration; no email
    verification or password reset — the self-hosted/offline path has no mail
    server). At least one must be on or auth throws on first use. Session
-   cookie has a 5-min cookie cache; `deleteUser` enabled (settings
-   danger-zone). Better Auth writes `users/accounts/sessions/verification`
+   cookie has a 30-min signed cookie cache; `deleteUser` enabled (settings
+   danger-zone). Server code reads the session through
+   `getServerSession()` (`lib/session.ts`), not `auth.api.getSession`: it
+   verifies the cookie cache with `better-auth/cookies` alone (HMAC, expiry,
+   and the `session_token` cookie naming the same session) and loads the full
+   Better Auth only when that cache is missing or stale, because importing
+   Better Auth is most of a cold function's CPU. Consequence: a session
+   revoked from another device keeps passing page gates for up to 30 min;
+   roles are still read from the DB on every request (`getUserRole`). Better Auth writes `users/accounts/sessions/verification`
    tables via the Prisma adapter.
 2. **JWT bridge:** `GET /api/auth/access-token`
-   (`src/app/api/auth/access-token/route.ts`) reads the session cookie and
+   (`src/app/api/auth/access-token/route.ts`) reads the session cookie
+   (`getServerSession()`) and
    signs `{ sub: userId, email }` HS256 with **`BETTER_AUTH_SECRET`**, 7d
    expiry (jose). The browser caches it in memory, sharing one in-flight
    request between concurrent callers (`lib/api/get-access-token.ts`), and

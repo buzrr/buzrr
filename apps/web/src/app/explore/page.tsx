@@ -3,7 +3,9 @@ import ExploreClient from "@/components/Explore/ExploreClient";
 import { getExploreFirstPage } from "@/lib/public-quizzes";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const revalidate = 300;
+// Listing changes expire this at once (/api/revalidate/public-quizzes) and
+// like counts are fetched live, so the timer is only a backstop.
+export const revalidate = 3600;
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Explore Community Quizzes",

@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import AdminShell from "@/components/Admin/AdminShell";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 import { getUserRole } from "@/lib/get-current-role";
 
 /** Gate for anything only admins/superadmins may reach (e.g. the moderation queue). */
@@ -10,7 +9,7 @@ export default async function PrivilegedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session?.user) {
     redirect("/auth/login");
   }

@@ -25,6 +25,12 @@ export const PUBLIC_QUIZZES_CACHE_TAG = "public-quizzes";
 
 const REVALIDATE_SECONDS = 300;
 const LANDING_REVALIDATE_SECONDS = 3600;
+/**
+ * The /explore first page: listing changes expire it by tag and like counts
+ * are fetched live, so this is only a backstop. Must not be lower than the
+ * page's own `revalidate` (the shortest one in a page wins).
+ */
+const EXPLORE_REVALIDATE_SECONDS = 3600;
 
 const CARD_SELECT = {
   id: true,
@@ -109,7 +115,7 @@ export const getExploreFirstPage = unstable_cache(
     };
   },
   ["public-quizzes", "explore-first-page"],
-  { revalidate: REVALIDATE_SECONDS, tags: [PUBLIC_QUIZZES_CACHE_TAG] },
+  { revalidate: EXPLORE_REVALIDATE_SECONDS, tags: [PUBLIC_QUIZZES_CACHE_TAG] },
 );
 
 /**
