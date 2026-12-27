@@ -28,7 +28,11 @@ export default async function RootLayout({
   }
   const role = await getUserRole(session.user.id);
   return (
-    <SessionProvider role={role}>
+    <SessionProvider
+      role={role}
+      session={{ user: session.user }}
+      refreshCookie={session.source === "database"}
+    >
       {/* pb-12: room for the fixed site footer (48px) so it never covers the
           bottom of a page. Full-height screens subtract the same 3rem. */}
       <div className="group/admin flex flex-col w-screen pb-12">

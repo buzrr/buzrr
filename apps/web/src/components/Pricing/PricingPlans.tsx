@@ -2,12 +2,11 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
 import { LuCheck } from "react-icons/lu";
 import { Badge } from "@/components/ui/Badge";
 import ProPrice from "@/components/Pricing/ProPrice";
 import { usePriceRegion } from "@/hooks/usePriceRegion";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import {
   useEntitlementsQuery,
   useProPricingQuery,
@@ -54,18 +53,7 @@ export default function PricingPlans() {
   const amount = pricing?.amount ?? FALLBACK_PRICING[region].amount;
   const priceLoading = !resolved || pricingQuery.isPending;
 
-  // Not `authClient.useSession()`: better-auth is a server-external package, so
-  // its hook resolves a second React copy when this page is prerendered.
-  const { data: session, isPending: sessionPending } = useQuery({
-    queryKey: ["auth", "session"] as const,
-    // getSession() resolves with { error } instead of throwing; rethrow so a
-    // failed lookup is retried rather than read as "signed out".
-    queryFn: async () => {
-      const { data, error } = await authClient.getSession();
-      if (error) throw error;
-      return data ?? null;
-    },
-  });
+  const { data: session, isPending: sessionPending } = useAuthSession();
   const signedIn = Boolean(session?.user);
 
   const { data: entitlements, isPending: entitlementsPending } =

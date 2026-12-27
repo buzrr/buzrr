@@ -24,11 +24,18 @@ need cross-app thinking.
    server). At least one must be on or auth throws on first use. Session
    cookie has a 30-min signed cookie cache; `deleteUser` enabled (settings
    danger-zone). Server code reads the session through
-   `getServerSession()` (`lib/session.ts`), not `auth.api.getSession`: it
-   verifies the cookie cache with `better-auth/cookies` alone (HMAC, expiry,
-   and the `session_token` cookie naming the same session) and loads the full
-   Better Auth only when that cache is missing or stale, because importing
-   Better Auth is most of a cold function's CPU. Consequence: a session
+   `getServerSession()` / `resolveSession()` (`lib/session.ts`), not
+   `auth.api.getSession`: no `session_token` cookie → signed out with nothing
+   loaded; otherwise it verifies the cookie cache with `better-auth/cookies`
+   alone (HMAC, expiry, and the `session_token` cookie naming the same
+   session) and loads the full Better Auth only when that cache is missing or
+   stale, because importing Better Auth is most of a cold function's CPU.
+   The browser reads the session from `GET /api/session` (same path, and it
+   forwards Better Auth's refreshed cache cookie) via `useAuthSession()`, not
+   `authClient.useSession()` / `/api/auth/get-session`; admin and `/duel`
+   seed it from the server through `SessionProvider`, which pings
+   `/api/session` once when the server had to fall back, to refresh the
+   cookie cache. Consequence: a session
    revoked from another device keeps passing page gates for up to 30 min;
    roles are still read from the DB on every request (`getUserRole`). Better Auth writes `users/accounts/sessions/verification`
    tables via the Prisma adapter.
@@ -73,7 +80,10 @@ token**. It adds no new identity kind: a token's `sub` is the user, and its
    when the response is a redirect), then to `/auth/consent`. Discovery
    documents are served from `app/.well-known/*` and
    `app/api/auth/.well-known/openid-configuration` (`lib/oauth-metadata.ts`).
-2. **Tokens.** Access tokens are 1-hour EdDSA JWTs (`typ: at+jwt`,
+2. **Tokens.** Access tokens are 8-hour EdDSA JWTs (`typ: at+jwt`;
+   `accessTokenExpiresIn` in `lib/auth.ts`, longer than the 1-hour default
+   because each refresh is a web function call, and safe because the API
+   re-checks consent on every request;
    `iss = <BETTER_AUTH_URL>/api/auth`, `aud` = the MCP resource URL, `scope`).
    Refresh tokens are opaque and stored. A token is a JWT only when the
    client sends the RFC 8707 `resource` parameter, which MCP clients must.
@@ -81,7 +91,8 @@ token**. It adds no new identity kind: a token's `sub` is the user, and its
    `NEXT_PUBLIC_API_URL + /api/mcp`) is seeded as an `oauth_resources` row,
    and new clients are linked to it.
 3. **The API verifies** (`modules/mcp/mcp-auth.service.ts`): signature against
-   `<issuer>/jwks` (jose remote JWKS, cached, refetched on an unknown `kid`;
+   `<issuer>/jwks` (jose remote JWKS, cached 24 h — each fetch is a web
+   function call — and refetched at once on an unknown `kid`;
    `MCP_JWKS_URL` overrides the full fetch URL, e.g.
    `http://web:3000/api/auth/jwks` in Compose), `iss`, `aud` = its own resource URL, `typ`, then **a fresh DB
    read that a consent for (`sub`, `azp`) still exists and began no later than

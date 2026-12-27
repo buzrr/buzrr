@@ -1,7 +1,7 @@
 "use client";
 import clsx from "clsx";
 import { DEFAULT_AVATAR } from "@/constants";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import Image from "next/image";
 import ClientImage from "../ClientImage";
 import Link from "next/link";
@@ -34,7 +34,7 @@ const NavLinks = [
 ];
 
 export default function Navbar() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useAuthSession();
   const pathname = usePathname();
   const role = useCurrentRole();
 

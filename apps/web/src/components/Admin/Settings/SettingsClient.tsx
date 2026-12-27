@@ -19,6 +19,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Button from "@/components/ui/Button";
 import TextInput from "@/components/ui/TextInput";
 import { authClient } from "@/lib/auth-client";
+import { refreshSessionQuery, useAuthSession } from "@/hooks/useAuthSession";
 import { useEntitlementsQuery } from "@/lib/modules/billing/hooks";
 
 const accountSchema = z.object({
@@ -98,7 +99,7 @@ function PreferencesCard() {
 }
 
 function AccountCard() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useAuthSession();
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -141,6 +142,8 @@ function AccountCard() {
     }
     toast.success("Profile updated");
     queryClient.invalidateQueries({ queryKey: ["duel", "me"] });
+    // updateUser rewrote the session cookie; re-read it for the navbar etc.
+    void refreshSessionQuery(queryClient);
     // Server components read the session through a short-lived cookie
     // cache; refresh so they don't keep showing the old name.
     router.refresh();

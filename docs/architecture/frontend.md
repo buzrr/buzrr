@@ -213,9 +213,13 @@ disconnect`), emits `request-sync` on connect as a safety net and when the
   (`Admin/Quiz/ReapprovalGate.tsx`): for a quiz in or through review it first
   explains the edit sends the quiz back for review — once per quiz per
   browser session (`sessionStorage`). Deleting a question isn't gated.
-- Server-rendered pages must read the session with `useAuthSession()`, not
-  `authClient.useSession()`: better-auth's hook imports its own React and
-  throws during SSR.
+- Client components read the session with `useAuthSession()`
+  (`hooks/useAuthSession.ts`, React Query over `GET /api/session`), never
+  `authClient.useSession()`/`getSession()`: those call
+  `/api/auth/get-session`, which loads all of Better Auth per call, and
+  better-auth's hook imports its own React and throws during SSR. After
+  signing in client-side, `clearSessionQuery`; after a profile edit,
+  `refreshSessionQuery`.
 
 ## Direct DB access from web — the exception, not the rule
 
@@ -271,11 +275,9 @@ the Prisma runtime out of the client bundle).
   skips it ([auth.md](auth.md)). A dynamic-segment page is only ISR if it
   exports `generateStaticParams` (`/explore/[quizId]` returns `[]`); without
   it `revalidate` is ignored and every hit renders. A page's effective
-  `revalidate` is the shortest of its own and its `unstable_cache` calls. Don't call `authClient.useSession()` in a
-  component that is prerendered: `better-auth` is a `serverExternalPackages`
-  entry and its hook resolves a second React copy at build time (use
-  `authClient.getSession()` in a query instead). The client turns off Better
-  Auth's refetch-on-focus.
+  `revalidate` is the shortest of its own and its `unstable_cache` calls. Client session reads go through `useAuthSession()` (see above), and
+  server-gated layouts seed it via `SessionProvider` so they make no
+  session request.
 - Two sources of "players in the room" exist for hosts: the REST lobby
   snapshot (React Query) and the live roster (`playersSlice` fed by
   `useAdminSocket`, plus `game.players` from sync). When touching rosters,

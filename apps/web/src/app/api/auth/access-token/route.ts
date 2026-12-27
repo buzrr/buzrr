@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { SignJWT } from "jose";
-import { getServerSession } from "@/lib/session";
+import { resolveSession } from "@/lib/session";
 
-export async function GET() {
+export async function GET(request: Request) {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) {
     return NextResponse.json(
@@ -14,11 +14,16 @@ export async function GET() {
     );
   }
 
-  const session = await getServerSession();
+  // Forward a refreshed cookie cache (if Better Auth made one) so the next
+  // session reads take the cheap path.
+  const { session, setCookies } = await resolveSession(request.headers);
   const subject = session?.user?.id;
 
   if (!subject) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return withCookies(
+      NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+      setCookies,
+    );
   }
 
   const token = await new SignJWT({
@@ -30,5 +35,10 @@ export async function GET() {
     .setExpirationTime("7d")
     .sign(new TextEncoder().encode(secret));
 
-  return NextResponse.json({ token });
+  return withCookies(NextResponse.json({ token }), setCookies);
+}
+
+function withCookies(response: NextResponse, cookies: string[]): NextResponse {
+  for (const cookie of cookies) response.headers.append("Set-Cookie", cookie);
+  return response;
 }
