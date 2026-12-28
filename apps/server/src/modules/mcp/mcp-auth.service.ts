@@ -37,7 +37,7 @@ function bearerToken(header: string | undefined): string | null {
 type AccessTokenClaims = JWTPayload & { azp?: string; scope?: string };
 
 /**
- * Verifies MCP bearer tokens: 1-hour JWTs the web app's Better Auth OAuth
+ * Verifies MCP bearer tokens: 8-hour JWTs the web app's Better Auth OAuth
  * provider signs (`typ: at+jwt`), checked against its JWKS — a different
  * trust chain from the 7-day HS256 bridge token the rest of the API takes.
  *
@@ -45,6 +45,8 @@ type AccessTokenClaims = JWTPayload & { azp?: string; scope?: string };
  * request: the user's consent for this client must still exist and predate
  * the token, so "Disconnect" in Settings cuts an app off at once, for good.
  */
+const JWKS_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class McpAuthService {
   private readonly logger = new Logger(McpAuthService.name);
@@ -56,8 +58,13 @@ export class McpAuthService {
   ) {}
 
   private keySet() {
-    // jose caches keys and refetches on an unknown `kid` (key rotation).
-    this.jwks ??= createRemoteJWKSet(new URL(this.config.jwksUrl()));
+    // jose refetches at once on an unknown `kid` (key rotation), so the keys
+    // can be held for a day: each fetch is a web function call that loads
+    // all of Better Auth, and jose's 10-minute default meant one after every
+    // quiet spell.
+    this.jwks ??= createRemoteJWKSet(new URL(this.config.jwksUrl()), {
+      cacheMaxAge: JWKS_CACHE_MAX_AGE_MS,
+    });
     return this.jwks;
   }
 

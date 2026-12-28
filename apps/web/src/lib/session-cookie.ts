@@ -2,7 +2,43 @@ import { getCookieCache, getSessionCookie } from "better-auth/cookies";
 
 /** The fields server code reads from a session. */
 export interface ServerSession {
-  user: { id: string; email: string; name: string; image?: string | null };
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    image?: string | null;
+    /** ISO date the account was created. */
+    createdAt: string;
+  };
+}
+
+/**
+ * Whether the request carries a session token at all. Without one Better Auth
+ * answers "signed out" without a lookup (cookie cache on), so callers can too,
+ * without loading it.
+ */
+export function hasSessionTokenCookie(headers: Headers): boolean {
+  return getSessionCookie(headers) !== null;
+}
+
+/** The serialisable session shape from a Better Auth user. */
+export function toServerSession(user: {
+  id: string;
+  email: string;
+  name: string;
+  image?: string | null;
+  createdAt: Date | string;
+}): ServerSession {
+  const { id, email, name, image, createdAt } = user;
+  return {
+    user: {
+      id,
+      email,
+      name,
+      image,
+      createdAt: new Date(createdAt).toISOString(),
+    },
+  };
 }
 
 /**
@@ -37,9 +73,8 @@ export async function sessionFromCookieCache(
   const token = dot > 0 ? raw.slice(0, dot) : "";
   if (!token || cached.session.token !== token) return null;
 
-  const { id, email, name, image } = cached.user;
-  if (!id) return null;
-  return { user: { id, email, name, image } };
+  if (!cached.user.id) return null;
+  return toServerSession(cached.user);
 }
 
 /** Better Auth's rule: secure (`__Secure-`) cookies when the base URL is https. */

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Skeleton from "@/components/ui/Skeleton";
 import { DEFAULT_AVATAR } from "@/constants";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import { useCurrentRole } from "@/components/SessionProvider";
 import { useDuelProfileQuery } from "@/lib/modules/duel/hooks";
 import { useMyStatsQuery } from "@/lib/modules/users/hooks";
@@ -36,7 +36,7 @@ function StatGridSkeleton({ count }: { count: number }) {
 }
 
 function IdentityCard() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useAuthSession();
   const role = useCurrentRole();
 
   if (!session) {

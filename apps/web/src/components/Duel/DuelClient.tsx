@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import type { DuelCategory, DuelMatchedPayload } from "@buzrr/contract";
 import { DEFAULT_AVATAR } from "@/constants";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import { Button } from "@/components/ui/Button";
 import Skeleton from "@/components/ui/Skeleton";
 import ClientImage from "@/components/ClientImage";
@@ -37,7 +37,7 @@ export default function DuelClient({
   autoStart: boolean;
 }) {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session } = useAuthSession();
   const { data: profile, isPending } = useDuelProfileQuery();
   const { data: catalog, isPending: catalogPending } = useDuelCategoriesQuery();
   useSyncDuelTimeZone(profile ? profile.timeZone : undefined);

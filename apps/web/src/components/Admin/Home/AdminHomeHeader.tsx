@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_AVATAR } from "@/constants";
-import { authClient } from "@/lib/auth-client";
+import { useAuthSession } from "@/hooks/useAuthSession";
 
 export default function AdminHomeHeader() {
-  const { data: session } = authClient.useSession();
+  const { data: session } = useAuthSession();
   const firstName = session?.user?.name?.split(" ")[0];
 
   return (

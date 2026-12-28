@@ -44,7 +44,7 @@ function getAuth(): Auth {
       jwt({ disableSettingJwtHeader: true }),
       // OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT,
       // Cursor, …). They self-register (RFC 7591), send the user through
-      // /auth/login and /auth/consent, and get a 1-hour JWT access token
+      // /auth/login and /auth/consent, and get an 8-hour JWT access token
       // whose audience is the API's /api/mcp endpoint, which verifies it
       // against /api/auth/jwks. See docs/architecture/auth.md § MCP.
       oauthProvider({
@@ -65,6 +65,10 @@ function getAuth(): Auth {
         clientRegistrationDefaultResources: [mcpResource],
         // User-delegated grants only: no machine (client_credentials) tokens.
         grantTypes: ["authorization_code", "refresh_token"],
+        // 8 hours, not the 1-hour default: every refresh is a web function
+        // call that loads all of Better Auth. Revocation doesn't wait for
+        // expiry — the API re-checks the user's consent on every MCP request.
+        accessTokenExpiresIn: 8 * 60 * 60,
         // Without these hooks any signed-in user could manage every OAuth
         // client and resource through /oauth2/* and /admin/oauth2/*. Only a
         // superadmin may; self-registration above doesn't pass through them.
