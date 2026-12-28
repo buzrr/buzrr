@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ConfirmationModal from "@/components/Admin/ConfirmationModal";
 import { authClient } from "@/lib/auth-client";
+import { announceSessionChange } from "@/hooks/useAuthSession";
 import { persistor } from "@/state/store";
 
 /** Confirm-and-sign-out modal shared by the sidebar and settings danger zone. */
@@ -23,6 +24,7 @@ export default function SignOutButton({
     authClient.signOut({
       fetchOptions: {
         onSuccess: async () => {
+          announceSessionChange("signout");
           await persistor.purge();
           // Hard navigation so the router cache drops the
           // logged-in /admin payload along with client state.

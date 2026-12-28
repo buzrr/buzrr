@@ -12,7 +12,10 @@ import Image from "next/image";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { authClient } from "@/lib/auth-client";
-import { clearSessionQuery } from "@/hooks/useAuthSession";
+import {
+  announceSessionChange,
+  clearSessionQuery,
+} from "@/hooks/useAuthSession";
 import type { AuthMethods } from "@/lib/auth-methods";
 
 /** Only allow same-origin relative paths — never forward an external URL. */
@@ -80,6 +83,7 @@ function EmailPasswordForm({
     // A "signed out" answer cached before signing in (e.g. on /explore) must
     // not survive this client-side navigation.
     clearSessionQuery(queryClient);
+    announceSessionChange("getSession");
     router.push(callbackURL);
   }
 
